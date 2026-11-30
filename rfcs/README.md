@@ -30,10 +30,15 @@ Argdown 3.0 has three parts, in this order: syntax, core semantics, semantic ext
 
 ### Core semantics
 
-| RFC                                        | Title      | Status |
-| ------------------------------------------ | ---------- | ------ |
-| [0002](2-core-semantics/0002-datamodel.md) | Data Model | Draft  |
+| RFC                                              | Title           | Status |
+| ------------------------------------------------ | --------------- | ------ |
+| [0002](2-core-semantics/0002-datamodel.md)       | Data Model      | Draft  |
+| [0003](2-core-semantics/0003-core-validation.md) | Core Validation | Draft  |
+| [0004](2-core-semantics/0004-elaboration.md)     | Elaboration     | Draft  |
 
 ### Semantic extensions
 
-None yet.
+| RFC                                                | Title                 | Status |
+| -------------------------------------------------- | --------------------- | ------ |
+| [0005](3-extensions/0005-dialectical-grounding.md) | Dialectical Grounding | Draft  |
+| [0006](3-extensions/0006-classical-semantics.md)   | Classical Semantics   | Draft  |
