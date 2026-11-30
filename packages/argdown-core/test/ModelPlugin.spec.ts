@@ -516,6 +516,77 @@ describe("ModelPlugin", function () {
     expect(result.arguments!["a"].section!.title).to.equal("h2");
     expect(result.statements!["p"].section!.title).to.equal("h1");
   });
+  describe("isInGroup: false on the description of a pcs (#674)", function () {
+    const sectionOf = (source: string, title: string) => {
+      const result = app.run({
+        process: ["parse-input", "build-model"],
+        input: source
+      });
+      return result.arguments![title].section?.title;
+    };
+    const pcs = `(1) gist
+----
+(2) d`;
+    it("does not put the argument into the section of a pcs whose description has {isInGroup: false}", function () {
+      const source = `
+# Group 1
+
+<A>
+  <+ <B>: gist
+
+# Group 2
+
+<B> {isInGroup: false}
+
+${pcs}
+`;
+      expect(sectionOf(source, "B")).to.equal("Group 1");
+    });
+    it("keeps the argument out of a section with isGroup: false", function () {
+      const source = `
+# Group 1
+
+<A>
+  <+ <B>: gist
+
+# Not A Group {isGroup: false}
+
+<B> {isInGroup: false}
+
+${pcs}
+`;
+      expect(sectionOf(source, "B")).to.equal("Group 1");
+    });
+    it("falls back to the first occurrence if nothing else assigns a section", function () {
+      const source = `
+# Group 1
+
+<A>: a.
+
+# Group 2
+
+<B> {isInGroup: false}
+
+${pcs}
+`;
+      expect(sectionOf(source, "B")).to.equal("Group 2");
+    });
+    it("still lets a pcs without the flag override the section of an earlier description", function () {
+      const source = `
+# Group 1
+
+<A>
+  <+ <B>: gist
+
+# Group 2
+
+<B>
+
+${pcs}
+`;
+      expect(sectionOf(source, "B")).to.equal("Group 2");
+    });
+  });
   it("can create tags lists", function () {
     let source = `[Statement 1]: #tag-1 text
   
