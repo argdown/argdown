@@ -37,7 +37,7 @@ _Source: RFC 0006 (old numbering, branch `rfc/0006-argdown-syntax`)._
 
 ## 3. Core semantics
 
-**Definition 1 (Core semantics, semantic extension).** The **core semantics** determines what a debate *is*: which entities it consists of (data model) and when it is well-formed (core validation). A **semantic extension** interprets a well-formed debate and determines what *follows* from it, for example which dialectical relations are grounded (RFC 0005) or whether the debate is consistent (RFC 0006).
+The **core semantics** determines what a debate _is_: which entities it consists of (data model) and when it is well-formed (core validation). A **semantic extension** interprets a well-formed debate and determines what _follows_ from it, for example which dialectical relations are grounded (RFC 0005) or whether the debate is consistent (RFC 0006).
 
 _Note: in compiler terms, the core semantics corresponds to abstract syntax and static semantics, i.e. the well-formedness checks of semantic analysis on the abstract syntax tree (Platzer, [Lecture Notes on Program Semantics and Analysis](https://symbolaris.com/course/Compilers/12-semantics.pdf), Compiler Design, KIT 2025, §2)._
 
