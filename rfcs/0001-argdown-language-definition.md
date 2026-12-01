@@ -294,13 +294,31 @@ pred sameDialecticalType[r1, r2: DialecticalRelation] {
 }
 ```
 
-##### Grounding
+#### Constraints
 
-The dialectical layer is asserted independently of the inferential and logical layers: a support or attack is a primitive, not a consequence of anything else in the model. Dialectical grounding asks whether the rest of the model backs it up. A support or attack is *grounded* if the logical relations declared in the model justify it.
+```alloy
+-- Undercuts target arguments. Supports and attacks may target any node.
+fact undercutTargetsArgument {
+  Undercut.target in Argument
+}
+
+-- No dialectical relation connects a statement to itself.
+fact noStatementSelfLoop {
+  all r: DialecticalRelation | r.source in Statement implies r.source != r.target
+}
+```
+
+### Grounding
+
+Grounding connects the three layers. The dialectical layer is asserted independently of the inferential and logical layers: a support or attack is a primitive, not a consequence of anything else in the model. Dialectical grounding asks whether the rest of the model backs it up. A support or attack is *grounded* if the logical relations declared in the model justify it.
 
 Grounding is derived, never stored. It covers supports and attacks; undercuts are not grounded.
 
 Grounding lifts the equivalence and conflict of statements, derived in the logical layer, to nodes: a source supports (attacks) a target if what the source gives is equivalent to (conflicts with) something the target assumes.
+
+Grounding adds no entities and no constraints; it consists of derivations only.
+
+#### Grounded relations
 
 Each node *gives* and *assumes* statements:
 
@@ -354,7 +372,7 @@ fun groundedAttacks: Node -> Node {
 
 So an attack on an argument is grounded only through the argument's premises. A rebuttal of an argument's main conclusion is grounded as an attack on that statement.
 
-##### Reconciliation
+#### Reconciliation
 
 Comparing asserted with grounded relations assigns every support or attack between two nodes one of four statuses:
 
@@ -390,20 +408,6 @@ fun implicitAttacks: Node -> Node {
 ```
 
 Ungrounded relations are reported by the diagnostic `ungroundedRelation` (see [Diagnostics](#diagnostics)).
-
-#### Constraints
-
-```alloy
--- Undercuts target arguments. Supports and attacks may target any node.
-fact undercutTargetsArgument {
-  Undercut.target in Argument
-}
-
--- No dialectical relation connects a statement to itself.
-fact noStatementSelfLoop {
-  all r: DialecticalRelation | r.source in Statement implies r.source != r.target
-}
-```
 
 ### Subdebates
 
@@ -498,6 +502,7 @@ Diagnostics are ordered like the model: by the layer whose content they check. A
 | `argumentSelfLoop` | WARNING | a relation from an argument to itself |
 | `supportAndAttack` | WARNING | an argument and a statement linked by both a support and an attack |
 | `duplicateDialecticalRelation` | INFO | a relation with the same type, source and target as another |
+| **Grounding** | | |
 | `ungroundedRelation` | INFO | an asserted relation that is not grounded |
 | `implicitRelation` | INFO | a grounded support or attack that is not asserted |
 
@@ -616,7 +621,11 @@ pred duplicateDialecticalRelation[r: DialecticalRelation] {
     x.target = r.target
   }
 }
+```
 
+### Grounding
+
+```alloy
 -- INFO. An asserted support or attack is not grounded, although neither
 -- its source nor its target is a sketched argument.
 pred ungroundedRelation[r: Support + Attack] {
