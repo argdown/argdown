@@ -13,6 +13,214 @@
 
 ## Argdown Syntax
 
+The syntax is specified in two layers, following the Python language reference:
+
+1. The **lexical layer**, specified in prose, turns the source text into a stream of tokens. It handles indentation, line continuation and comments.
+2. The **syntactic layer**, specified as a grammar in [W3C-style EBNF](https://www.w3.org/TR/xml/#sec-notation), runs over that token stream.
+
+Argdown is indentation-sensitive, so it is not context-free over raw characters. Indentation is therefore resolved in the lexical layer: the grammar sees `INDENT` and `DEDENT` tokens, never leading whitespace.
+
+### Lexical layer
+
+**Comments.** `//` up to the end of the line and `/* … */` (possibly spanning several lines) are comments. They are removed before any further processing.
+
+**Logical lines.** The grammar works on logical lines, not physical ones. A non-blank physical line continues the preceding logical line unless it starts a new element, that is, unless (after its indentation) it begins with a heading marker (`#`), a relation symbol, a labelled PCS statement (such as `(1)` or `(P1)`), an inference line (`--`), a list marker (`*` or `n.`), or the front-matter delimiter (`===`), or unless the whole physical line is a relation line (see [Relation lists](#relation-lists)). The continuation is joined to the preceding line with a single space. A blank line always ends the current logical line.
+
+**Tokens.** The lexer emits:
+
+- `NEWLINE` at the end of each logical line;
+- `INDENT` when a logical line is indented more deeply than the preceding one, and one `DEDENT` for each indentation level closed when it is indented less deeply;
+- `BLANK` for one or more consecutive blank lines, which separate blocks.
+
+Indentation levels are kept on a stack, as in Python. A logical line whose indentation matches no level on the stack is an error.
+
+### Syntactic layer
+
+An Argdown document is a flat sequence of blocks. Sections are not nested in the grammar: a heading is a one-line block, as in Markdown. How headings determine sections is part of the [mapping to the model](#sections).
+
+```ebnf
+/* Document */
+Document        ::= FrontMatter? BLANK? (Block (BLANK Block)*)? BLANK?
+Block           ::= Heading | Reconstruction | RelationList | RelationTree | List
+
+FrontMatter     ::= '===' NEWLINE YamlLine* '===' NEWLINE
+
+/* Headings: the level is the number of '#'; sections are derived */
+Heading         ::= '#'+ S Inline Data? NEWLINE
+```
+
+#### Relation trees
+
+A relation tree is a root element with an indented tree of dialectical relations beneath it. A bare definition such as `[T]: text` or `<A>: text` is a relation tree without children.
+
+```ebnf
+RelationTree    ::= Element Data? NEWLINE Children?
+Children        ::= INDENT Relation+ DEDENT
+Relation        ::= RelSymbol S Element Data? NEWLINE Children?
+
+RelSymbol       ::= Incoming | Outgoing | Symmetric
+Incoming        ::= '<+' | '<-' | '<_' | '+' | '-' | '_'   /* child → parent */
+Outgoing        ::= '+>' | '->' | '_>'                     /* parent → child */
+Symmetric       ::= '><'                                   /* contradiction */
+
+Element         ::= StatementDef | StatementRef
+                  | ArgumentDef  | ArgumentRef
+                  | AnonStatement
+StatementDef    ::= '[' Title ']' ':' S Inline
+StatementRef    ::= '[' Title ']'
+ArgumentDef     ::= '<' Title '>' ':' S Inline
+ArgumentRef     ::= '<' Title '>'
+AnonStatement   ::= Inline          /* untitled statement */
+```
+
+The bare symbols `+`, `-` and `_` are shorthand for `<+`, `<-` and `<_`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [From Syntax to Model](#dialectical-and-logical-relations).
+
+An undercut targets an argument or an inference, never a statement. An incoming undercut (`<_` or `_`) beneath a statement, and an outgoing undercut (`_>`) whose child is a statement, are syntax errors (see [Syntactic constraints](#syntactic-constraints)). The one exception is an incoming undercut beneath the conclusion of an inference in a reconstruction, which targets that inference (see [Reconstructions](#reconstructions)).
+
+#### Relation lists
+
+A relation list is a block of relation lines. Each line connects elements that are defined elsewhere, using infix relation symbols. There are two kinds of relation line:
+
+- A **binary line** uses binary symbols. It may be a chain: each symbol relates the two elements next to it.
+- An **n-ary line** uses a single n-ary symbol between all of its elements, and the whole line is one relation. The only n-ary symbol is `|`, for exhaustiveness: at least one of the statements is true.
+
+```ebnf
+RelationList    ::= RelationLine+
+RelationLine    ::= BinaryLine | NaryLine
+BinaryLine      ::= ElementRef (S BinarySymbol S ElementRef)+ NEWLINE
+NaryLine        ::= StatementRef (S '|' S StatementRef)+ NEWLINE
+ElementRef      ::= StatementRef | ArgumentRef
+BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><'
+```
+
+```argdown
+[T1] >< [T2]
+[T3] -> [T4]
+[Thesis] <- [Objection] <- [Reply]
+[Rain] | [Snow] | [Dry]
+```
+
+The third line is a chain; the last line is an n-ary line (see [From Syntax to Model](#dialectical-and-logical-relations) for the relations they yield). Since the grammar separates the two kinds of line, `|` cannot be mixed with binary symbols: `[A] | [B] -> [C]` is not a relation line. Relation lines carry no data: a `{…}` element is not allowed in them.
+
+The rules for relation lines are:
+
+- **Only references.** Elements are referenced, not defined: `[T]: text` cannot appear in a relation line.
+- **Only directed symbols.** The bare symbols `+`, `-` and `_` are not allowed in relation lines, since between two elements they have no direction.
+- **Undercuts do not target statements.** In `x _> y` the target is `y`, and in `x <_ y` the target is `x`. In both cases, the target must be an `ArgumentRef` (see [Syntactic constraints](#syntactic-constraints)).
+- **Relation lines take precedence.** A line that matches `RelationLine` as a whole is a relation line, even though it would also match an anonymous statement whose text contains references. So `[A] -> [B]` is never the text of an anonymous statement.
+
+#### Reconstructions
+
+A reconstruction is a premise-conclusion structure (PCS), optionally preceded by an argument header. Relations may be attached to the labelled statements of the PCS, but not to the argument header.
+
+The parent of the relations indented beneath a PCS statement is that statement, not the argument. As everywhere, an undercut must not target a statement (see [Relation trees](#relation-trees)). Outgoing undercuts (`_>`) to an argument are allowed beneath any PCS statement. Incoming undercuts (`<_` or `_`) are allowed only beneath a conclusion, where they are a shorthand for undercutting the inference (see below); beneath a premise that is not a conclusion they are a syntax error.
+
+An inference line may be followed by indented incoming undercuts (`<_` or `_`), whose target is that inference. No other relations may be indented beneath an inference line: an inference is never the source of a relation, and only undercuts target inferences.
+
+```argdown
+<A>
+
+(1) s1
+(2) s2
+-----
+  <_ <B>
+(3) s3
+```
+
+Here argument B undercuts the inference from (1) and (2) to (3). As a shorthand, an undercut of an inference may also be written beneath the inference's conclusion, the statement directly after the inference line. This is convenient when the conclusion carries other relations as well. The following is equivalent to the example above:
+
+```argdown
+<A>
+
+(1) s1
+(2) s2
+-----
+(3) s3
+  <_ <B>
+```
+
+An incoming undercut beneath a conclusion never targets the statement itself.
+
+```argdown
+(P1) P
+  <+ <Supporting argument>
+  - [Objection]: Not P.
+(P2) If P then C
+----
+(C1) C
+  +> [Further claim]
+  _> <Rival argument>
+```
+
+```ebnf
+Reconstruction    ::= ArgHeader? (PcsStatement+ Inference)+ PcsStatement
+ArgHeader         ::= (ArgumentDef | ArgumentRef) Data? NEWLINE
+PcsStatement      ::= '(' PcsLabel ')' S (StatementDef | StatementRef | AnonStatement)
+                      Data? NEWLINE Children?
+
+Inference         ::= '--' '-'* NEWLINE? InferenceSpec? Data? NEWLINE? '--' '-'* NEWLINE
+                      InferenceUndercuts?
+InferenceUndercuts ::= INDENT InferenceUndercut+ DEDENT
+InferenceUndercut ::= ('<_' | '_') S Element Data? NEWLINE Children?
+InferenceSpec     ::= (PcsStatementRef | SpecChar)+
+SpecChar          ::= Escape | [^{\\\n]     /* plain text, no inline markup */
+PcsStatementRef   ::= '@' PcsLabel          /* '@' not preceded by a letter, digit or '_' */
+PcsLabel          ::= [A-Za-z0-9_]* [0-9]   /* ends with a digit: 1, P1, C_2 */
+```
+
+A PCS label consists of letters, digits and underscores and ends with a digit, so `(1)`, `(P1)` and `(C_2)` are PCS statements, while a line starting with `(Note)` or `(sic)` is not.
+
+An inference is written on one line (`----`, or `-- this follows from @1 and @2 by modus ponens --`) or across several lines, with the inference spec and its data between two lines of dashes:
+
+```argdown
+(P1) P
+(P2) If P then C
+--
+this follows from @P1 and @P2 by modus ponens
+--
+(C1) C
+```
+
+The *inference spec* is plain text describing the inference. It is not inline Markdown: tags, mentions, statement references and emphasis are not recognized in it. The only structure in a spec are *PCS statement references*: an `@` directly followed by a PCS label, such as `@P1`. A reference refers to a labelled statement of the same reconstruction, not to a statement title. The label is the longest match of `PcsLabel`, so in `@P1,` and `@P1.` the label is `P1`. An `@` directly preceded by a letter, digit or underscore, as in `ann@example1`, does not start a reference.
+
+A backslash escapes the next character, which is then plain text (see `Escape` in the [inline layer](#inline-layer)). In a spec, this is needed for a literal `{`, which would otherwise start the data element, for a literal `\`, and for a literal `@` before a label: `\@P1` is the text `@P1`.
+
+How an inference's premises and conclusion are determined is specified in [From Syntax to Model](#arguments-and-inferences).
+
+#### Syntactic constraints
+
+The following constraints are part of the syntax, on top of the grammar. They come in two severities:
+
+- An **error** makes the document syntactically ill-formed.
+- A **warning** leaves the document well-formed. The parser resolves the problem as specified and reports it.
+
+| Constraint | Severity | Resolution |
+|---|---|---|
+| **PCS labels are unique.** No two statements in the same reconstruction have the same PCS label. | error | — |
+| **Undercuts do not target statements.** No undercut has a statement as its target: no incoming undercut (`<_` or `_`) is indented beneath a statement, whether a relation-tree element or a PCS statement that is not the conclusion of an inference, no outgoing undercut (`_>`) has a statement as its child, and no undercut in a relation line has a statement reference as its target. | error | — |
+| **Contradictions relate statements.** Both sides of `><`, in a relation tree or a relation line, are statements. | error | — |
+| **N-ary members are distinct.** No statement title occurs more than once in an n-ary line. | error | — |
+| **PCS statement references point backwards.** Every PCS statement reference `@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
+| **Arguments are defined once.** No argument title has more than one `ArgumentDef`. | warning, for each later definition | The first definition determines the gist; later gists are ignored. |
+| **Arguments are reconstructed once.** No argument title heads more than one reconstruction. | warning, for each later reconstruction | The first reconstruction determines the argument's inferences; later ones contribute none. |
+
+#### Lists
+
+```ebnf
+List            ::= (ListItem NEWLINE)+
+ListItem        ::= ('*' | Number '.') S Inline
+```
+
+#### Inline layer
+
+```ebnf
+Inline          ::= (Text | Tag | Mention | Link | Bold | Italic | Escape)+
+Escape          ::= '\' [^\n]       /* the escaped character is plain text */
+Tag             ::= '#' (Word | '(' [^)]+ ')')
+Mention         ::= '@' (StatementRef | ArgumentRef)
+Data            ::= '{' /* YAML flow mapping */ '}'
+```
+
 ## Argdown Model
 
 The Argdown model is the abstract data model of Argdown, together with its well-formedness constraints, written as an [Alloy](https://alloytools.org) specification. All Alloy blocks in this document, read in order, form a single Alloy module.
@@ -29,21 +237,32 @@ The model stores only what has been asserted, never what follows from it. Everyt
 
 Constraints that already follow from the signatures are listed at the start of each Constraints part. Warnings and infos about well-formed models are specified separately, in [Diagnostics](#diagnostics).
 
-Strings are opaque here. Labels, texts, gists and tags are atoms, and only whether they are present matters. The one exception is the empty label, which is a distinguished atom. Entities may also carry arbitrary further properties (metadata). These are left out here, because no constraint or diagnostic depends on them.
+The *entities* of a model are its debate, nodes, inferences, logical relations, dialectical relations and subdebates. Every entity has its own identity and may carry arbitrary metadata. Labels, Markdown strings, tags and metadata properties are *values*: they have no identity of their own and carry no metadata.
+
+Values are opaque here. They are atoms, and only whether they are present matters. The one exception is the empty label, which is a distinguished atom.
 
 ### Preliminaries
 
 #### Signatures
 
-A model holds exactly one debate. Since an Alloy instance is one model, the debate needs no fields: everything in the instance belongs to it. A collection of several debates is a collection of several models.
+Every entity extends `Entity`, which gives it its metadata. A metadata property is an opaque value, for example a key-value pair from a YAML data block.
+
+A model holds exactly one debate. Since an Alloy instance is one model, the debate needs no fields of its own: everything in the instance belongs to it. A collection of several debates is a collection of several models.
 
 ```alloy
+-- Everything that has identity in a model. Every entity may carry
+-- metadata.
+abstract sig Entity {
+  properties: set Property
+}
+
 -- The single top-level container. Document-level metadata, such as
 -- title, authors and date, are properties of the debate.
-one sig Debate {}
+one sig Debate extends Entity {}
 
--- Opaque values: display names, inline-Markdown strings and tags.
-sig Label, Markdown, Tag {}
+-- Opaque values: metadata properties, display names, inline-Markdown
+-- strings and tags.
+sig Property, Label, Markdown, Tag {}
 
 -- The empty string, as a label.
 one sig EmptyLabel extends Label {}
@@ -68,7 +287,7 @@ Nodes are statements and arguments. Identity is separate from labels: in Alloy, 
 ```alloy
 -- A node is a statement or an argument. Every node has a label,
 -- possibly empty, and may carry tags.
-abstract sig Node {
+abstract sig Node extends Entity {
   label: one Label,  -- display name, not necessarily unique
   tags:  set Tag
 }
@@ -97,8 +316,8 @@ None.
 
 By construction:
 
-- No entity is both a statement and an argument, or a node and a relation: signatures that extend different parents, or none, are disjoint.
-- Every entity has a unique identifier: its atom.
+- No entity is both a statement and an argument, or a node and a relation: signatures that extend the same parent are disjoint.
+- Every entity has a unique identifier: its atom. Every entity may carry metadata: it extends `Entity`.
 
 ```alloy
 -- A statement has a non-empty label, a text, or both.
@@ -114,7 +333,7 @@ fact statementHasContent {
 An inference is a directed hyperedge from a non-empty set of premises to one conclusion. Inferences are entities, so duplicates, inferences shared between arguments, and inferences that no argument references are all allowed.
 
 ```alloy
-sig Inference {
+sig Inference extends Entity {
   premises:   some Statement,  -- non-empty set of statements
   conclusion: one Statement    -- exactly one statement
 }
@@ -202,7 +421,7 @@ Each type has a fixed intended reading, which says which truth values its member
 Constraints and diagnostics rely on these readings only through structural patterns. A full semantics, with consistency and entailment, is not part of this definition.
 
 ```alloy
-abstract sig LogicalRelation {
+abstract sig LogicalRelation extends Entity {
   members: set Statement
 }
 
@@ -272,17 +491,19 @@ fact logicalArity {
 
 #### Signatures
 
-A dialectical relation is a directed edge between nodes. Again, the `type` is the subsignature.
+A dialectical relation is a directed edge from a node to a node or, for undercuts, to an inference. Again, the `type` is the subsignature.
+
+An undercut targets either an argument as a whole or one of its inferences. Undercutting an inference is the more specific claim. Since inferences are shared entities, an undercut of an inference counts against every argument that uses it. A sketched argument has no inferences, so it can only be undercut as a whole.
 
 ```alloy
-abstract sig DialecticalRelation {
+abstract sig DialecticalRelation extends Entity {
   source: one Node,
-  target: one Node
+  target: one Node + Inference
 }
 
 sig Support  extends DialecticalRelation {}
 sig Attack   extends DialecticalRelation {}
-sig Undercut extends DialecticalRelation {}  -- targets an argument as a whole
+sig Undercut extends DialecticalRelation {}  -- targets an argument or an inference
 ```
 
 #### Derivations
@@ -292,14 +513,23 @@ sig Undercut extends DialecticalRelation {}  -- targets an argument as a whole
 pred sameDialecticalType[r1, r2: DialecticalRelation] {
   (r1 + r2) in Support or (r1 + r2) in Attack or (r1 + r2) in Undercut
 }
+
+-- n undercuts argument a: directly, or by undercutting one of a's
+-- inferences.
+fun undercutsArgument: Node -> Argument {
+  { n: Node, a: Argument | some u: Undercut |
+      u.source = n and (u.target = a or u.target in a.inferences) }
+}
 ```
 
 #### Constraints
 
 ```alloy
--- Undercuts target arguments. Supports and attacks may target any node.
-fact undercutTargetsArgument {
-  Undercut.target in Argument
+-- Supports and attacks target nodes. Undercuts target arguments or
+-- inferences.
+fact relationTargets {
+  (Support + Attack).target in Node
+  Undercut.target in Argument + Inference
 }
 
 -- No dialectical relation connects a statement to itself.
@@ -416,7 +646,7 @@ Ungrounded relations are reported by the diagnostic `ungroundedRelation` (see [D
 A subdebate is a named, possibly overlapping set of nodes.
 
 ```alloy
-sig Subdebate {
+sig Subdebate extends Entity {
   label:   one Label,  -- display name, possibly empty, not necessarily unique
   members: set Node    -- arguments and statements; relations are never members
 }
@@ -443,35 +673,115 @@ By construction:
 
 ### Exploring the model
 
-Commands ask the Alloy Analyzer for example models, or for counterexamples to a claim, within a bounded scope.
+Commands ask the Alloy Analyzer for example models, or for counterexamples to a claim, within a bounded scope. Since all entities extend `Entity`, a scope for `Entity` bounds the number of entities altogether; it is given separately from the scope for values.
 
 ```alloy
 -- A reconstructed argument whose premise-conclusion structure has an
 -- intermediate conclusion.
 run multiStepExample {
   some a: Argument | some intermediateConclusionsOf[a]
-} for 4
+} for 4 but 16 Entity
 
 -- A well-formed model with a cyclic argument (a warning, see Diagnostics).
 run cyclicExample {
   some a: Argument | cyclicInferences[a]
-} for 4
+} for 4 but 16 Entity
 
 -- Subdebate nesting is acyclic. Expect no counterexample.
 check nestingIsAcyclic {
   no g, h: Subdebate | nestedIn[g, h] and nestedIn[h, g]
-} for 6
+} for 6 but 24 Entity
 
 -- An argument attacks another argument, and the attack is grounded.
 run groundedArgumentAttack {
   some r: Attack | r.source + r.target in Argument and grounded[r]
-} for 5
+} for 5 but 20 Entity
 
 -- An implicit support between two arguments.
 run implicitArgumentSupport {
   some implicitSupports & Argument -> Argument
-} for 5
+} for 5 but 20 Entity
 ```
+
+## From Syntax to Model
+
+This section specifies the *mapping* from concrete syntax to the model: for every syntactically well-formed document, the model it denotes. The rules are stated construct by construct. Implementations typically realize them as a transformer over the parse tree.
+
+A document is *well-formed* if it is syntactically well-formed and the model it denotes satisfies all constraints of the [Argdown Model](#argdown-model). For example, a reconstruction whose PCS statement references produce two final conclusions is syntactically well-formed, but its argument violates `oneFinalConclusion`, so the document is ill-formed.
+
+Some parts of a document do not contribute to the model: comments, lists, mentions (`@[T]` or `@<T>` inside inline text; unlike references, they create no nodes), PCS labels, the order of blocks, and whether a relation was written in its incoming or outgoing form.
+
+### Debate
+
+A document denotes a model with exactly one `Debate`. The entries of the front matter are the debate's properties.
+
+### Nodes
+
+**Statement identity.** Each `StatementDef` denotes a new `Statement` of its own, labelled with its title. A title defined more than once therefore denotes several statements with the same label, even if their texts are identical. These statements are asserted to be equivalent: for each definition after the first, the model contains an `Equivalent` relation whose members are that statement and the statement of the first definition. *n* definitions of a title thus yield *n* statements and *n − 1* equivalences.
+
+```argdown
+[T]: Claim 1.
+
+[T]: Claim 2.
+```
+
+This denotes two statements labelled *T*, with texts "Claim 1." and "Claim 2.", and one `Equivalent` relation between them.
+
+**Statement references.** A `StatementRef` with title *T* denotes the statement of the first definition of *T* in document order, wherever the reference occurs. If *T* is defined nowhere, all references to *T* denote a single statement with label *T* and no text.
+
+**Argument identity.** All occurrences of an argument title denote the same node: every `ArgumentDef` and `ArgumentRef` with title *T* denotes one `Argument` with label *T*. If *T* is defined more than once, the first definition in document order determines the gist, and later definitions raise a warning (see [Syntactic constraints](#syntactic-constraints)).
+
+Statement titles and argument titles are separate namespaces, so `[T]` and `<T>` are different nodes.
+
+**Anonymous statements.** Each `AnonStatement` denotes a new `Statement` of its own, with the empty label and its inline content as text.
+
+**Content.** The inline content of a `StatementDef` is the statement's text; the inline content of an `ArgumentDef` is the argument's gist. A title that is referenced but never defined denotes a node with that label and no text or gist.
+
+**Tags and data.** The tags occurring in a statement's text or an argument's gist are the node's tags. The `Data` on a relation-tree line, whether the root or a child, and on the line of a PCS statement are properties of the node on that line, whether it is defined or referenced there; the `Data` of an argument header are properties of the argument.
+
+### Dialectical and logical relations
+
+Each binary symbol yields one relation between two elements. In a relation tree, these are the *parent*, the element on the line the relation is indented beneath (for a PCS statement, the statement), and the *child*, the element on the relation's own line. In a relation line `x s y`, they are the elements `x` and `y` next to the symbol `s`.
+
+| Symbol | Model entity | Tree | Relation line `x s y` |
+|---|---|---|---|
+| `<+`, `+` | `Support` | child → parent | `y` → `x` |
+| `+>` | `Support` | parent → child | `x` → `y` |
+| `<-`, `-` | `Attack` | child → parent | `y` → `x` |
+| `->` | `Attack` | parent → child | `x` → `y` |
+| `<_`, `_` | `Undercut` | child → parent; beneath an inference line or a conclusion: child → inference | `y` → `x` |
+| `_>` | `Undercut` | parent → child | `x` → `y` |
+| `><` | `Contradictory` | members: parent, child | members: `x`, `y` |
+| `\|` | `Exhaustive` | — | members: all elements of the line |
+
+An arrow *a* → *b* is a relation with source *a* and target *b*. So `[A] +> [B]` and `[B] <+ [A]` both denote a support from A to B.
+
+Each occurrence of a binary symbol, and each n-ary line, yields a new relation entity, so writing the same relation twice yields two relations.
+
+**N-ary lines.** An n-ary line yields a single relation whose members are all statements of the line. `[Rain] | [Snow] | [Dry]` yields one `Exhaustive` relation with three members.
+
+**Chains.** A binary line with *n* symbols yields *n* relations, each determined by its symbol and its two neighbours alone. `[Thesis] <- [Objection] <- [Reply]` yields two attacks: the objection attacks the thesis, and the reply attacks the objection. Nothing follows about elements that are not adjacent: `[A] -> [B] -> [C]` says nothing about how A relates to C.
+
+### Arguments and inferences
+
+**Argument.** A reconstruction with an argument header denotes the argument named in the header. A reconstruction without one denotes a new `Argument` of its own, with the empty label. If several reconstructions have headers with the same title, the first in document order determines the argument's inferences, and later ones raise a warning (see [Syntactic constraints](#syntactic-constraints)). The statements and relations of a later reconstruction are still mapped as usual; only its inferences are not mapped.
+
+**Statements.** Each PCS statement denotes a statement, by the rules for [nodes](#nodes-1). PCS labels are local to the reconstruction and are not part of the model.
+
+**Inferences.** Each inference line denotes a new `Inference`:
+
+- Its *conclusion* is the statement directly after the inference line.
+- If the inference spec contains PCS statement references, its *premises* are the referenced statements.
+- Otherwise, its premises are the statements between the previous inference (or the start of the reconstruction) and this inference, together with the conclusion of the previous inference, if any.
+- The inference spec, if present, and the entries of its `Data` are properties of the inference.
+
+**Undercuts of inferences.** Each incoming undercut indented beneath an inference line, or beneath the conclusion of an inference, denotes an `Undercut` whose source is the element on its line and whose target is the inference. Its children are mapped as in a relation tree.
+
+The argument's `inferences` are the inferences of the reconstruction. The main conclusion is not stored: it is derived as the argument's single final conclusion (see the [inferential layer](#inferential-layer)). In a reconstruction without PCS statement references, this is the last statement.
+
+### Sections
+
+Each heading denotes a new `Subdebate`. Its label is the heading's text, and the heading's `Data` are its properties. Its members are the nodes that occur in the blocks after the heading, up to the next heading of the same or a higher level (fewer `#`), or the end of the document. Members of subsections are therefore members of the enclosing section, and nesting is derived from member inclusion, as specified in the [model](#subdebates).
 
 ## Diagnostics
 
