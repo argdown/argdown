@@ -1,19 +1,19 @@
-# RFC 0004: Classical Semantics for the Argdown Data Model
+# RFC 0005: Classical Semantics for the Argdown Data Model
 
 | | |
 |---|---|
-| **RFC** | 0004 |
+| **RFC** | 0005 |
 | **Title** | Classical Semantics for the Argdown Data Model |
 | **Status** | Draft |
 | **Authors** | Gregor Betz |
 | **Created** | 2026-11-10 |
-| **Related** | RFC 0001 (data model), RFC 0002 (validation), RFC 0003 (dialectical grounding) |
+| **Related** | RFC 0002 (data model), RFC 0003 (validation), RFC 0004 (dialectical grounding) |
 
 ## 1. Summary
 
-This RFC gives the inferential and logical layers of RFC 0001 a classical propositional semantics. On that basis it defines consistency, entailed relations between statements and further queries. It also defines classical oracles for dialectical grounding (RFC 0003).
+This RFC gives the inferential and logical layers of RFC 0002 a classical propositional semantics. On that basis it defines consistency, entailed relations between statements and further queries. It also defines classical oracles for dialectical grounding (RFC 0004).
 
-Reasoners following this RFC produce derived facts and diagnostics. Neither becomes part of the model (RFC 0001, P1).
+Reasoners following this RFC produce derived facts and diagnostics. Neither becomes part of the model (RFC 0002, P1).
 
 ## 2. Classical semantics
 
@@ -67,7 +67,7 @@ Assuming that *T_D* is consistent, reasoners MAY answer:
 
 ## 5. Classical oracles
 
-For a theory *T* ∈ {*T_L*, *T_D*}, the classical oracle *O_T* (RFC 0003 §2) is:
+For a theory *T* ∈ {*T_L*, *T_D*}, the classical oracle *O_T* (RFC 0004 §2) is:
 
 - `entails`(*s1*, *s2*) iff *T* ⊨ *s1* → *s2*;
 - `conflicts`(*s1*, *s2*) iff *T* ⊨ ¬(*s1* ∧ *s2*).
@@ -78,7 +78,7 @@ Both oracles are informative only if *T* is consistent. If it is not, everything
 
 ## 6. Diagnostics
 
-Findings use the format of RFC 0002 §7.
+Findings use the format of RFC 0003 §7.
 
 | ID | Check | Severity |
 |---|---|---|

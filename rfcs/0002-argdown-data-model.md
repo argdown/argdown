@@ -1,13 +1,13 @@
-# RFC 0001: Abstract Argdown Data Model
+# RFC 0002: Abstract Argdown Data Model
 
 | | |
 |---|---|
-| **RFC** | 0001 |
+| **RFC** | 0002 |
 | **Title** | Abstract Argdown Data Model |
 | **Status** | Draft |
 | **Authors** | Gregor Betz |
 | **Created** | 2026-11-10 |
-| **Related** | RFC 0002 (validation), RFC 0003 (dialectical grounding), RFC 0004 (classical semantics); planned: RFC 0005 (RDF/SHACL encoding), GraphQL schema, informative AIF mapping |
+| **Related** | RFC 0003 (validation), RFC 0004 (dialectical grounding), RFC 0005 (classical semantics); planned: RFC 0006 (RDF/SHACL encoding), GraphQL schema, informative AIF mapping |
 
 ## 1. Summary
 
@@ -18,7 +18,7 @@ This RFC defines an abstract data model for Argdown that does not depend on any 
 - a **dialectical layer**: a directed multigraph of support, attack and undercut relations between arguments and statements;
 - **debate structures**: subdebates, which are named and possibly overlapping sets of nodes.
 
-The model is deliberately permissive. It records what has been asserted and leaves derivation to reasoners. Validation (RFC 0002), dialectical grounding (RFC 0003) and classical semantics (RFC 0004) are specified separately.
+The model is deliberately permissive. It records what has been asserted and leaves derivation to reasoners. Validation (RFC 0003), dialectical grounding (RFC 0004) and classical semantics (RFC 0005) are specified separately.
 
 This RFC fixes only the abstract model. Companion RFCs will encode it in RDF with SHACL, and later in GraphQL.
 
@@ -88,7 +88,7 @@ An argument *a* ∈ *A* has:
 - `label`: an optional string.
 - `gist`: an optional string, which MAY contain inline Markdown.
 - `inferences`: a finite set of inferences, which MAY be empty. These are the inferences the argument references, and together they form its *premise-conclusion structure*. An argument with an empty set is *sketched* (unreconstructed).
-- `mainConclusion`: one statement, present if and only if `inferences` is non-empty. It is a final conclusion of the argument's inferences (RFC 0002, C9 and C10).
+- `mainConclusion`: one statement, present if and only if `inferences` is non-empty. It is a final conclusion of the argument's inferences (RFC 0003, C9 and C10).
 
 A statement's role within an argument (premise, intermediate conclusion, main conclusion) is not stored. It can be derived from the referenced inferences.
 
@@ -107,7 +107,7 @@ The inferences form the inferential layer, a **directed multi-hypergraph** on *S
 
 Properties of an inference, such as the inference rule it applies, belong to the inference itself. An argument's reference to an inference carries no properties. If two arguments disagree about such properties, they reference different inferences.
 
-**Inferences are uninterpreted.** The model does not say whether an inference is deductive or defeasible. Readings are left to reasoners (RFC 0003, RFC 0004).
+**Inferences are uninterpreted.** The model does not say whether an inference is deductive or defeasible. Readings are left to reasoners (RFC 0004, RFC 0005).
 
 ### 4.6 Logical layer
 
@@ -148,7 +148,7 @@ A dialectical relation *r* ∈ *R* is a **directed** edge with a `type`, a `sour
 
 The dialectical layer is a **directed multigraph**: dialectical relations are entities (P5), and duplicates are allowed. This multigraph corresponds to what is drawn as an argument map.
 
-**Dialectical relations are primitives.** They are not derived from the inferential or logical layer. Whether a dialectical relation agrees with the logical relations and inferences is a question for reasoning (P1); see RFC 0003.
+**Dialectical relations are primitives.** They are not derived from the inferential or logical layer. Whether a dialectical relation agrees with the logical relations and inferences is a question for reasoning (P1); see RFC 0004.
 
 **An undercut targets the argument as a whole.** It does not say which of the argument's inferences it challenges. An undercut is meaningful even for an argument that references no inferences at all. Identifying the inference that is challenged is left to reasoners.
 
@@ -169,7 +169,7 @@ Every entity, including the debate, MAY carry arbitrary properties (P6). `tag` i
 
 ## 5. Validation
 
-Validation is separate from the model (P3). Validation checks are specified in RFC 0002.
+Validation is separate from the model (P3). Validation checks are specified in RFC 0003.
 
 ## 6. Mapping from Argdown syntax (informative)
 
@@ -190,7 +190,7 @@ This section is not normative. It relates the model of the current implementatio
 
 | Legacy | This RFC |
 |---|---|
-| Equivalence class (one title, several member statements with texts) | One statement per member, with the title as `label`, plus `equivalent` relations between them (pairwise, as RFC 0003 §5 assumes) |
+| Equivalence class (one title, several member statements with texts) | One statement per member, with the title as `label`, plus `equivalent` relations between them (pairwise, as RFC 0004 §5 assumes) |
 | Argument title | Argument `label` |
 | Argument descriptions | Argument `gist` (one description per argument; further descriptions MAY become properties) |
 | Premise-conclusion structure (`pcs`) | One inference per inference step, referenced by the argument; the last conclusion becomes `mainConclusion` |
@@ -201,7 +201,7 @@ This section is not normative. It relates the model of the current implementatio
 | `contradictory` (`[A] >< [B]`) | `contradictory` relation |
 | `support`, `attack` | `support`, `attack` |
 | `undercut` targeting an inference | `undercut` targeting the inference's argument |
-| Relations derived implicitly from equivalence classes and arguments | Not stored (P1); computed by grounding (RFC 0003) |
+| Relations derived implicitly from equivalence classes and arguments | Not stored (P1); computed by grounding (RFC 0004) |
 | Sections and groups | Subdebates (§6) |
 | Tags, data | `tag` values, properties |
 | Text ranges (bold, italic, mentions, links) | Kept inside `text` or `gist` as inline Markdown (§4.3) |
@@ -214,7 +214,7 @@ This section is not normative. It relates the model of the current implementatio
 - **Provenance:** source positions, and which source text produced which entity.
 - **Premise order** within an argument.
 - **Document structure:** the order of headings and the exact shape of the document outline.
-- **Reasoning:** specified separately (RFC 0003, RFC 0004).
+- **Reasoning:** specified separately (RFC 0004, RFC 0005).
 - **Dialogue structure:** speakers and locutions.
 
 These may be covered later by separate annotation vocabularies.
@@ -225,7 +225,7 @@ These may be covered later by separate annotation vocabularies.
 
 **Argument-local inferences.** Inferences could exist only inside an argument. Making them global, shareable entities lets several arguments share an inference step. It also lets inferences carry properties, and gives an inference an identity that can be referenced.
 
-**One logical layer for inferences and logical relations.** Inferences and logical relations could form a single layer, as both live on statements. They are kept apart because they differ in structure (directed versus undirected hyperedges), in role (only inferences make up arguments) and in interpretation (inferences are uninterpreted, while logical relations have a fixed intended reading). RFC 0004 already treats them separately (*T_L* versus *T_D*).
+**One logical layer for inferences and logical relations.** Inferences and logical relations could form a single layer, as both live on statements. They are kept apart because they differ in structure (directed versus undirected hyperedges), in role (only inferences make up arguments) and in interpretation (inferences are uninterpreted, while logical relations have a fixed intended reading). RFC 0005 already treats them separately (*T_L* versus *T_D*).
 
 **Binary-only logical relations.** With binary relations only, *A* ∨ *B* can be expressed only through an auxiliary statement and an inference read deductively, and "at least one of *A1*, …, *An*" cannot be expressed without auxiliary statements at all. `exclusive` and `exhaustive` are therefore n-ary. `equivalent` and `contradictory` stay binary.
 
@@ -252,7 +252,7 @@ These may be covered later by separate annotation vocabularies.
 - **TypeDB:** weak interoperability.
 - **HIF:** no semantics.
 
-RDF with SHACL fits best: it supports reified hyperedges, validation severities, formal semantics and interoperability. LinkML remains an option as an authoring layer that generates RDF, SHACL, JSON Schema and GraphQL. Both will be evaluated in RFC 0005.
+RDF with SHACL fits best: it supports reified hyperedges, validation severities, formal semantics and interoperability. LinkML remains an option as an authoring layer that generates RDF, SHACL, JSON Schema and GraphQL. Both will be evaluated in RFC 0006.
 
 **Aligning with AIF.** The inferential and logical layers correspond closely to AIF:
 
@@ -268,7 +268,7 @@ AIF has nothing that corresponds to argument nodes, gists, subdebates, or n-ary 
 2. **Structured metadata.** How are nested metadata values (for example, from YAML data) represented?
 3. **Annotation vocabularies.** If there is to be an annotation layer for provenance and premise order, what is its scope?
 4. **Authoring approach.** Should the companion specifications be authored with LinkML, or by hand?
-5. **GraphQL mapping.** How does validation (RFC 0002) map onto GraphQL's closed-world type system (for example, well-formedness as non-null types and diagnostics as a separate result)?
+5. **GraphQL mapping.** How does validation (RFC 0003) map onto GraphQL's closed-world type system (for example, well-formedness as non-null types and diagnostics as a separate result)?
 6. **Strict inferences.** Should an inference be markable as strict (deductive), for example by a predefined property, so that strict entailment can be expressed independently of how inferences are read in general?
 
 ## 11. Related work

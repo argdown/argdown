@@ -1,26 +1,26 @@
-# RFC 0002: Validation of the Argdown Data Model
+# RFC 0003: Validation of the Argdown Data Model
 
 | | |
 |---|---|
-| **RFC** | 0002 |
+| **RFC** | 0003 |
 | **Title** | Validation of the Argdown Data Model |
 | **Status** | Draft |
 | **Authors** | Gregor Betz |
 | **Created** | 2026-11-10 |
-| **Related** | RFC 0001 (data model), RFC 0003 (dialectical grounding), RFC 0004 (classical semantics), planned RFC 0005 (RDF/SHACL encoding) |
+| **Related** | RFC 0002 (data model), RFC 0004 (dialectical grounding), RFC 0005 (classical semantics), planned RFC 0006 (RDF/SHACL encoding) |
 
 ## 1. Summary
 
-This RFC defines validation checks for models of RFC 0001. Checks are grouped into *well-formedness* (errors: not a model instance) and *diagnostics* (warnings and infos: a well-formed but possibly flawed model).
+This RFC defines validation checks for models of RFC 0002. Checks are grouped into *well-formedness* (errors: not a model instance) and *diagnostics* (warnings and infos: a well-formed but possibly flawed model).
 
 ## 2. Scope
 
 Validation uses only:
 
-- asserted content (RFC 0001, P1), and
+- asserted content (RFC 0002, P1), and
 - the **structural derivations** of §4, which depend on graph shape only.
 
-Checks that rely on the *meaning* of logical relations or inferences belong to RFC 0003 (grounding) and RFC 0004 (consistency, entailment).
+Checks that rely on the *meaning* of logical relations or inferences belong to RFC 0004 (grounding) and RFC 0005 (consistency, entailment).
 
 ## 3. Concepts
 
@@ -31,7 +31,7 @@ Checks that rely on the *meaning* of logical relations or inferences belong to R
 
 ## 4. Structural derivations
 
-For an argument *a*, let *I(a)* be its `inferences`: a set of directed hyperedges over statements (RFC 0001 §4.4, §4.5). A statement occurring in *I(a)* is
+For an argument *a*, let *I(a)* be its `inferences`: a set of directed hyperedges over statements (RFC 0002 §4.4, §4.5). A statement occurring in *I(a)* is
 
 - a **premise** of *a* if it is the conclusion of no inference in *I(a)*,
 - a **final conclusion** of *a* if it is a premise of no inference in *I(a)*,
@@ -46,11 +46,11 @@ For an argument *a*, let *I(a)* be its `inferences`: a set of directed hyperedge
 
 Severity: `ERROR`. Input level: asserted, except C10 (structural, no closure).
 
-- C1. The sets of RFC 0001 §4.1 are pairwise disjoint, and every entity has a unique identifier.
+- C1. The sets of RFC 0002 §4.1 are pairwise disjoint, and every entity has a unique identifier.
 - C2. A statement has a `label`, a `text`, or both.
 - C3. Every inference has a non-empty premise set of statements and exactly one conclusion statement.
-- C4. Logical relations have one of the types in RFC 0001 §4.6, and their members are distinct statements in the number given there (exactly two for `equivalent` and `contradictory`, at least two for `exclusive` and `exhaustive`).
-- C5. Dialectical relations respect the type, source and target table in RFC 0001 §4.7.
+- C4. Logical relations have one of the types in RFC 0002 §4.6, and their members are distinct statements in the number given there (exactly two for `equivalent` and `contradictory`, at least two for `exclusive` and `exhaustive`).
+- C5. Dialectical relations respect the type, source and target table in RFC 0002 §4.7.
 - C6. Subdebate members are nodes.
 - C7. The model holds exactly one debate.
 - C8. No relation, logical or dialectical, connects a statement to itself.
@@ -106,4 +106,4 @@ A finding has:
 - `severity`;
 - `message`: a human-readable explanation.
 
-A model is *well-formed* if it produces no `ERROR` finding. Reasoners following RFC 0003 or RFC 0004 SHOULD report their diagnostics in the same format.
+A model is *well-formed* if it produces no `ERROR` finding. Reasoners following RFC 0004 or RFC 0005 SHOULD report their diagnostics in the same format.

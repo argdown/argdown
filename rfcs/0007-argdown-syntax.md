@@ -1,13 +1,13 @@
-# RFC 0006: Argdown Syntax
+# RFC 0007: Argdown Syntax
 
 | | |
 |---|---|
-| **RFC** | 0006 |
+| **RFC** | 0007 |
 | **Title** | Argdown Syntax |
 | **Status** | Draft |
 | **Authors** | Lucas Wiese |
 | **Created** | 2026-11-11 |
-| **Related** | RFC 0001 (data model), RFC 0007 (parser architecture); informative: RFC 0003 §5 (asserted oracle) |
+| **Related** | RFC 0002 (data model), RFC 0008 (parser architecture); informative: RFC 0004 §5 (asserted oracle) |
 
 ## 1. Summary
 
@@ -19,7 +19,7 @@ This RFC specifies the concrete syntax of Argdown: which character sequences are
 
 The syntax specified here is the syntax of Argdown 2.x, reconstructed from its parser. The goal is backwards compatibility: every document that Argdown 2.x accepts is a valid Argdown 3.0 document (§9).
 
-This RFC covers syntax only. How a syntax tree is mapped to the data model of RFC 0001 is the parser's decision (RFC 0001, P2), and is specified in RFC 0007.
+This RFC covers syntax only. How a syntax tree is mapped to the data model of RFC 0002 is the parser's decision (RFC 0002, P2), and is specified in RFC 0008.
 
 ## 2. Motivation
 
@@ -27,14 +27,14 @@ Argdown's syntax is defined only by its implementation, `packages/argdown-core/s
 
 - **No reference for other implementations.** Editors, highlighters, the language server and parsers in other languages each reimplement the syntax, and drift apart. For example, the documentation shows an argument reference directly followed by its premise-conclusion structure without an empty line, which the 2.x parser rejects (§9.2).
 - **Edge cases are undefined.** Whether `a // b` contains a comment, or what a tab counts as in indentation, can only be found out by running the parser.
-- **A rewrite needs a target.** Argdown 3.0 replaces the parser (RFC 0007). Without a specification, "compatible with 2.x" has no testable meaning.
+- **A rewrite needs a target.** Argdown 3.0 replaces the parser (RFC 0008). Without a specification, "compatible with 2.x" has no testable meaning.
 - **Language evolution needs a baseline.** New syntax can only be proposed as a change to something written down.
 
 ## 3. Design principles
 
-**S1. Backwards compatibility.** Every document accepted by the Argdown 2.x parser (version 2.0, as published on npm) MUST be accepted by a conforming parser, with a syntax tree that has the same structure (Appendix A). Changes to the syntax MUST be additive: they MAY turn invalid documents into valid ones, but MUST NOT reject or reinterpret documents that 2.x accepts. Where 2.x behaviour is surprising, it is kept, and RFC 0007 MAY report a diagnostic for it (§9).
+**S1. Backwards compatibility.** Every document accepted by the Argdown 2.x parser (version 2.0, as published on npm) MUST be accepted by a conforming parser, with a syntax tree that has the same structure (Appendix A). Changes to the syntax MUST be additive: they MAY turn invalid documents into valid ones, but MUST NOT reject or reinterpret documents that 2.x accepts. Where 2.x behaviour is surprising, it is kept, and RFC 0008 MAY report a diagnostic for it (§9).
 
-**S2. Syntax only.** This RFC defines the syntax tree, not what it means. Titles, tags, relations and inferences are syntactic elements here. Their meaning is given by RFC 0007 together with RFC 0001.
+**S2. Syntax only.** This RFC defines the syntax tree, not what it means. Titles, tags, relations and inferences are syntactic elements here. Their meaning is given by RFC 0008 together with RFC 0002.
 
 **S3. Three normative parts.** The grammar, the prose rules and the conformance corpus are all normative. If two of them disagree, that is a defect in this RFC and MUST be fixed here. Implementations MUST NOT resolve such a conflict on their own.
 
@@ -196,9 +196,9 @@ An inference marker has two forms:
 
 An inference MAY be followed by a relation list, which MAY only contain outgoing undercuts.
 
-The grammar does not require the statement numbers to be consecutive or to start at 1. That is a diagnostic in RFC 0007.
+The grammar does not require the statement numbers to be consecutive or to start at 1. That is a diagnostic in RFC 0008.
 
-A pcs is a top-level block. Which argument it belongs to is decided by the model builder: the argument of the immediately preceding top-level block, if that block is an argument (RFC 0007 §5.4). The grammar does not connect the two.
+A pcs is a top-level block. Which argument it belongs to is decided by the model builder: the argument of the immediately preceding top-level block, if that block is an argument (RFC 0008 §5.4). The grammar does not connect the two.
 
 ### 5.7 Lists
 
@@ -465,7 +465,7 @@ The content of `FRONT_MATTER` (between the `===` lines) and of `DATA` is YAML, a
 - If a `DATA` element's opening brace is directly followed by a line break, the content between the braces is parsed as YAML block style.
 - Otherwise the whole element, braces included, is parsed as YAML flow style.
 
-An invalid YAML payload does not make the Argdown document invalid. It is a diagnostic in RFC 0007.
+An invalid YAML payload does not make the Argdown document invalid. It is a diagnostic in RFC 0008.
 
 ### 8.7 Preprocessing
 
@@ -479,7 +479,7 @@ The 2.x parser is the reference for S1. A conforming parser MUST accept exactly 
 
 ### 9.2 Documented 2.x behaviour
 
-The following behaviours of 2.x are surprising, but they are part of the language under S1. RFC 0007 SHOULD report a diagnostic where noted.
+The following behaviours of 2.x are surprising, but they are part of the language under S1. RFC 0008 SHOULD report a diagnostic where noted.
 
 | # | Behaviour | Status in 3.0 |
 |---|---|---|
@@ -510,7 +510,7 @@ These extensions only accept documents that 2.x rejects (S1). Each one needs a d
 
 The grammar (§5, §7) and the prose rules (§6) leave room for interpretation, especially around indentation, emphasis and comments. As in the CommonMark specification, a set of binding examples removes that room. The examples also make backwards compatibility (S1) testable, because each case records what the 2.x parser does with its input.
 
-The corpus is therefore a normative part of this specification (S3). It is planned to live in `rfcs/0006-corpus/` (see §12, question 5), with one file per section of this RFC. It uses the test format of tree-sitter (`test/corpus/*.txt`), so that the reference parser can run it directly. Each case is a title, the input, and the expected tree:
+The corpus is therefore a normative part of this specification (S3). It is planned to live in `rfcs/0007-corpus/` (see §12, question 5), with one file per section of this RFC. It uses the test format of tree-sitter (`test/corpus/*.txt`), so that the reference parser can run it directly. Each case is a title, the input, and the expected tree:
 
 ```
 ==================
@@ -547,7 +547,7 @@ The corpus MUST contain:
 
 Expected trees are generated by running the 2.x parser and mapping its tree with Appendix A. Where the result disagrees with this RFC, the disagreement is resolved in this RFC before the case is added (S3).
 
-The corpus does not exist yet. It is built in step 2 of the roadmap (`rfcs/README.md`, "Order of work"). The script that generates the expected trees is implementation work. Like the grammar generator of RFC 0007 §4.5, it MUST be deterministic.
+The corpus does not exist yet. It is built in step 2 of the roadmap (`rfcs/README.md`, "Order of work"). The script that generates the expected trees is implementation work. Like the grammar generator of RFC 0008 §4.5, it MUST be deterministic.
 
 ## 11. Alternatives considered
 
@@ -557,7 +557,7 @@ The corpus does not exist yet. It is built in step 2 of the roadmap (`rfcs/READM
 
 **PEG.** PEGs describe ordered choice, which is close to how Argdown 2.x behaves (§8.1). But a PEG is a description of a parser rather than of a language, and two PEGs are hard to compare. The ordered choice of the lexer is kept, in §8.1, but the grammar itself is unordered EBNF.
 
-**A parser-generator grammar as the specification** (ANTLR `.g4`, tree-sitter `grammar.js`, Langium). This gives an executable specification, but ties it to one tool and its quirks. In tree-sitter, for example, precedence and conflict declarations would become part of the specification. Instead, the grammar of the reference parser is generated deterministically from the EBNF of this RFC (RFC 0007 §4.5), and the corpus checks the result.
+**A parser-generator grammar as the specification** (ANTLR `.g4`, tree-sitter `grammar.js`, Langium). This gives an executable specification, but ties it to one tool and its quirks. In tree-sitter, for example, precedence and conflict declarations would become part of the specification. Instead, the grammar of the reference parser is generated deterministically from the EBNF of this RFC (RFC 0008 §4.5), and the corpus checks the result.
 
 **Prose and examples only,** as in the CommonMark specification. This is the most readable approach for Markdown-like languages. But it gives no compact overview of the structure, and Argdown's block structure is more regular than Markdown's. This RFC combines a grammar for the regular part with prose and a corpus for the rest.
 
@@ -569,8 +569,8 @@ The corpus does not exist yet. It is built in step 2 of the roadmap (`rfcs/READM
 2. **Syntax versioning.** Should documents be able to declare a syntax version, for example in front matter, so that the quirks of §9.2 can be fixed in a future version without breaking S1?
 3. **Tab width.** Should a future version count a tab as more than one column (Q4)?
 4. **Tree shape.** Should the syntax tree expose the title, text and number inside tokens as separate fields? For example, `STATEMENT_DEFINITION` could have a `title` child instead of the raw image `[Title]:`. This would change Appendix A, but not the accepted language.
-5. **Corpus location.** Should the corpus live in `rfcs/0006-corpus/`, or in the repository of the reference parser, with this RFC pointing to a tagged version?
-6. **Strict/loose mode.** Strict and loose mode are model-level settings in 2.x (RFC 0007 §5.3), not syntax. Should a document be able to select one of them in front matter? It already can in 2.x, through the `model.mode` setting.
+5. **Corpus location.** Should the corpus live in `rfcs/0007-corpus/`, or in the repository of the reference parser, with this RFC pointing to a tagged version?
+6. **Strict/loose mode.** Strict and loose mode are model-level settings in 2.x (RFC 0008 §5.3), not syntax. Should a document be able to select one of them in front matter? It already can in 2.x, through the `model.mode` setting.
 
 ## Appendix A. Correspondence with Argdown 2.x
 

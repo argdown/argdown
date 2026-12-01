@@ -1,17 +1,17 @@
-# RFC 0003: Dialectical Grounding
+# RFC 0004: Dialectical Grounding
 
 | | |
 |---|---|
-| **RFC** | 0003 |
+| **RFC** | 0004 |
 | **Title** | Dialectical Grounding |
 | **Status** | Draft |
 | **Authors** | Gregor Betz |
 | **Created** | 2026-11-10 |
-| **Related** | RFC 0001 (data model), RFC 0002 (validation), RFC 0004 (classical semantics) |
+| **Related** | RFC 0002 (data model), RFC 0003 (validation), RFC 0005 (classical semantics) |
 
 ## 1. Summary
 
-This RFC defines when the inferential and logical layers of RFC 0001 *ground* a dialectical relation. Grounding is parametric in a **logical oracle** and does not presuppose any particular logic.
+This RFC defines when the inferential and logical layers of RFC 0002 *ground* a dialectical relation. Grounding is parametric in a **logical oracle** and does not presuppose any particular logic.
 
 It defines:
 
@@ -20,7 +20,7 @@ It defines:
 - queries: derivation and reconciliation (§4);
 - two oracles: *identity* and *asserted* (§5). The *asserted* oracle is the normative basis for drawing Argdown argument maps.
 
-RFC 0004 defines classical oracles.
+RFC 0005 defines classical oracles.
 
 ## 2. Logical oracles
 
@@ -33,7 +33,7 @@ A **logical oracle** *O* provides two binary relations on statements:
 
 ## 3. Grounding rules
 
-Here conc(*a*) is the `mainConclusion` of argument *a*, and "a premise of *a*" refers to RFC 0002 §4. Relative to an oracle *O*, a dialectical relation of type `support` or `attack` from source to target is **grounded** iff:
+Here conc(*a*) is the `mainConclusion` of argument *a*, and "a premise of *a*" refers to RFC 0003 §4. Relative to an oracle *O*, a dialectical relation of type `support` or `attack` from source to target is **grounded** iff:
 
 | Source → target | `support` | `attack` |
 |---|---|---|
@@ -52,7 +52,7 @@ Notes:
 
 ## 4. Queries
 
-**Derivation.** The **grounded relations** of a model *M* under *O* are all triples (type, source, target) that are grounded, each with its witnesses. They are derived, not stored (RFC 0001, P1).
+**Derivation.** The **grounded relations** of a model *M* under *O* are all triples (type, source, target) that are grounded, each with its witnesses. They are derived, not stored (RFC 0002, P1).
 
 **Reconciliation.** Each `support` or `attack` triple has one status:
 
@@ -63,7 +63,7 @@ Notes:
 | **ungrounded** | yes | no |
 | **undetermined** | yes | the source or target is a sketched argument |
 
-Several asserted relations with the same triple (RFC 0001, P5) share one status. A parser or editor MAY assert implicit relations (RFC 0001, P2).
+Several asserted relations with the same triple (RFC 0002, P5) share one status. A parser or editor MAY assert implicit relations (RFC 0002, P2).
 
 ## 5. Oracles defined here
 
@@ -84,11 +84,11 @@ The asserted oracle uses no closure. It reproduces Argdown's current map relatio
 
 - asserts `equivalent` between all statements with the same title,
 - maps `[A] +> [B]` to a standalone inference {*A*} → *B*, and
-- maps `[A] -> [B]` to an `exclusive` relation with members *A* and *B* (RFC 0001 §6).
+- maps `[A] -> [B]` to an `exclusive` relation with members *A* and *B* (RFC 0002 §6).
 
 ## 6. Diagnostics
 
-Findings use the format of RFC 0002 §7.
+Findings use the format of RFC 0003 §7.
 
 | ID | Check | Severity |
 |---|---|---|
