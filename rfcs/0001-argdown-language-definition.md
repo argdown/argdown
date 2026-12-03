@@ -61,7 +61,7 @@ The `argdown` code blocks in this document are illustrative and non-normative. W
 
 ### Lexical layer
 
-The lexer turns the source text into tokens in four steps: it splits the text into source lines, removes comments, groups the remaining lines into element lines, and emits tokens.
+The lexer turns the source text into tokens in five steps: it splits the text into source lines, removes comments, replaces include lines, groups the remaining lines into element lines, and emits tokens.
 
 **1. Source lines.** The source text is split at line breaks into *source lines*. A source line is *blank* if it contains nothing but whitespace. The *indentation* of a non-blank source line is the whitespace before its first non-whitespace character, even if that character begins a comment.
 
@@ -81,7 +81,11 @@ since demand for electricity keeps growing.
 
 The block comment turns the first two source lines into one: `[Nuclear]: We should build  more nuclear power plants,`. The third source line is a comment-only line and is dropped, so the fourth continues the statement. The last source line has an indentation of two spaces, so `[Waste]` attacks `[Nuclear]`.
 
-**3. Element lines.** The grammar works on *element lines*: lines in the grammar's sense, each holding one element, such as a heading, a relation, a PCS statement or a line of dashes. An element line consists of one or more source lines. A source line starts a new element line if it is the first non-blank source line after a blank line or after the start of the document, if it is a relation line as a whole (see [Relation lists](#relation-lists)), or if, after its indentation, it begins with one of the following *markers*:
+**3. Includes.** A source line that, after comments are removed, consists of `@include(path)` and nothing else, apart from its indentation, is an *include line*. It is replaced by the source lines of the file at *path*, resolved relative to the directory of the file that contains the include line. Before replacement, the included file goes through steps 1–3 itself: its front matter is dropped, its comments are removed, and its own include lines are replaced. Each file is included at most once: an include line naming a file that the document or an earlier include line already contributes is removed. In particular, a file cannot include itself, directly or indirectly. A path that cannot be read is an error.
+
+Included source lines keep their own indentation. The include line's indentation is ignored.
+
+**4. Element lines.** The grammar works on *element lines*: lines in the grammar's sense, each holding one element, such as a heading, a relation, a PCS statement or a line of dashes. An element line consists of one or more source lines. A source line starts a new element line if it is the first non-blank source line after a blank line or after the start of the document, if it is a relation line as a whole (see [Relation lists](#relation-lists)), or if, after its indentation, it begins with one of the following *markers*:
 
 - a heading marker (`#`, `##`, …) followed by whitespace;
 - a relation symbol followed by whitespace;
@@ -108,7 +112,7 @@ Since a marker must be followed by whitespace, text such as `#ecology`, `*really
 
 The first four source lines form one element line, the definition of `[Nuclear]`. Without the backslashes, `(2019)` would start a PCS statement and `-` an attack.
 
-**4. Tokens.** The lexer emits:
+**5. Tokens.** The lexer emits:
 
 - `NEWLINE` at the end of each element line;
 - `INDENT` when an element line is indented more deeply than the preceding one, and one `DEDENT` for each indentation level closed when it is indented less deeply;
