@@ -133,7 +133,7 @@ export interface IArgdownErrorMessageProvider extends IParserErrorMessageProvide
   buildInvalidParagraphStartError(token: IToken): string;
   buildInvalidRelationTextContentError(token: IToken): string;
 }
-export const errorMessageProvider = <IArgdownErrorMessageProvider>{
+export const errorMessageProvider = {
   isRelationToken,
   isRelationRule,
   getTokenDescription,

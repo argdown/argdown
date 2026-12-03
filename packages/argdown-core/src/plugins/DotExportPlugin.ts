@@ -167,7 +167,7 @@ const defaultSettings: DefaultSettings<IDotSettings> = {
       charactersInLine: 40
     }),
     images: ensure.object({
-      position: "top" as "top" | "bottom",
+      position: "top",
       padding: 0
     })
   }),
@@ -190,7 +190,7 @@ const defaultSettings: DefaultSettings<IDotSettings> = {
       charactersInLine: 40
     }),
     images: ensure.object({
-      position: "top" as "top" | "bottom",
+      position: "top",
       padding: 0
     })
   }),
@@ -338,8 +338,9 @@ export class DotExportPlugin implements IArgdownPlugin {
           : addLineBreaksAndEscape(groupLabel, false, {
               charactersInLine: groupSettings!.charactersInLine!
             });
-        groupLabel = `<<FONT FACE="${groupSettings!
-          .font!}" POINT-SIZE="${groupSettings!.fontSize!}" COLOR="${
+        groupLabel = `<<FONT FACE="${
+          groupSettings!.font!
+        }" POINT-SIZE="${groupSettings!.fontSize!}" COLOR="${
           node.fontColor
         }">${groupLabel}</FONT>>`;
       } else {
