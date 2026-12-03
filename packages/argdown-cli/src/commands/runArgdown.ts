@@ -9,6 +9,14 @@ export const runArgdown = async (
   successVerb: string, // e.g. "exported"
   preposition?: string // e.g. "to html"
 ) => {
+  // When the export is written to stdout (--stdout), status and error
+  // messages must not be mixed into it, so they go to stderr instead.
+  const writesToStdout =
+    Array.isArray(config.process) &&
+    config.process.some(
+      (p) => typeof p === "string" && p.startsWith("stdout-")
+    );
+  const log = writesToStdout ? console.error : console.log;
   const throwExceptions = config.throwExceptions;
   config.throwExceptions = true;
   try {
@@ -23,7 +31,7 @@ export const runArgdown = async (
         }
       }
       if (config.logLevel !== "silent") {
-        console.log(
+        log(
           `\u001b[32m\u001b[1mSuccessfully ${successVerb} ${responses.length} ${
             responses.length > 1 ? "files" : "file"
           }${preposition ? " " + preposition : ""}.\u001b[0m\n`
@@ -37,11 +45,9 @@ export const runArgdown = async (
       process.exitCode = 1;
       if (config.logLevel !== "silent") {
         if (e instanceof ArgdownPluginError) {
-          console.log(
-            `\u001b[31m\u001b[1m${failureMessage}: ${e.message}\u001b[0m\n`
-          );
+          log(`\u001b[31m\u001b[1m${failureMessage}: ${e.message}\u001b[0m\n`);
         } else {
-          console.log(e);
+          log(e);
         }
       }
     }
