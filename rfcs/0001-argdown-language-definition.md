@@ -9,6 +9,19 @@
 | **Created** | 2026-12-01 |
 | **Related** | RFC 0002 (data model), RFC 0003 (validation), RFC 0004 (dialectical grounding), RFC 0005 (classical semantics), RFC 0007 (syntax), RFC 0008 (parser architecture); planned: RFC 0006 (RDF/SHACL encoding) |
 
+<!--
+TODO: Don't we need additional logical relation symbols (syntax, mapped to semantic logical relations), like:
+
+- `[A] -- [B]`, `[A] -- [B] -- [C] -- [A]` for exclusive relations
+  ```
+  [A]
+    -- [B]
+      -- [C]
+        -- [A]
+  ```
+- `[A] == [B]` for equivalent statements
+-->
+
 ## Summary
 
 ## Argdown Syntax
@@ -233,7 +246,7 @@ The model is presented layer by layer. Each section has the same three parts:
 | **Derivations** | `fun`, `pred` | derived structure and helpers; computed, never stored |
 | **Constraints** | `fact` | well-formedness (errors): every Alloy instance is a well-formed model |
 
-The model stores only what has been asserted, never what follows from it. Everything that can be computed from asserted content, such as the roles of statements within an argument, the nesting of subdebates, or whether a dialectical relation is grounded, is a derivation.
+The model stores only what has been asserted, never what follows from it. Everything that can be computed from asserted content, such as the roles of statements within an argument, the nesting of subdebates, or whether a dialectical relation is anchored, is a derivation.
 
 Constraints that already follow from the signatures are listed at the start of each Constraints part. Warnings and infos about well-formed models are specified separately, in [Diagnostics](#diagnostics).
 
@@ -538,17 +551,15 @@ fact noStatementSelfLoop {
 }
 ```
 
-### Grounding
+### Anchoring
 
-Grounding connects the three layers. The dialectical layer is asserted independently of the inferential and logical layers: a support or attack is a primitive, not a consequence of anything else in the model. Dialectical grounding asks whether the rest of the model backs it up. A support or attack is *grounded* if the logical relations declared in the model justify it.
+Anchoring connects the three layers. The dialectical layer is asserted independently of the inferential and logical layers: a support or attack is a primitive, not a consequence of anything else in the model. Anchoring asks whether the rest of the model backs it up. A support or attack is *anchored* if it is anchored in a *logical fact*, an equivalence or conflict between statements that follows from the logical relations declared in the model.
 
-Grounding is derived, never stored. It covers supports and attacks; undercuts are not grounded.
+Anchoring lifts the equivalence and conflict of statements, derived in the logical layer, to nodes: a source supports (attacks) a target if what the source gives is equivalent to (conflicts with) something the target assumes.
 
-Grounding lifts the equivalence and conflict of statements, derived in the logical layer, to nodes: a source supports (attacks) a target if what the source gives is equivalent to (conflicts with) something the target assumes.
+Anchoring is derived, never stored. It covers supports and attacks; undercuts are never anchored. Anchoring adds no entities and no constraints; it consists of derivations only.
 
-Grounding adds no entities and no constraints; it consists of derivations only.
-
-#### Grounded relations
+#### Anchored relations
 
 Each node *gives* and *assumes* statements:
 
@@ -570,56 +581,58 @@ fun assumes: Node -> Statement {
 }
 ```
 
-A *witness* for a support from *n1* to *n2* is a pair of statements *c*, *p* such that *n1* gives *c*, *n2* assumes *p*, and *c* is equivalent to *p*. A witness for an attack is defined in the same way, with *c* conflicting with *p*.
+A *logical fact* is the fact that two statements are equivalent, or that they conflict, as derived in the [logical layer](#logical-layer). A logical fact may be complex: it may rest on several logical relations, such as a chain of `equivalent` relations. (The term is unrelated to Alloy's `fact`, which states a constraint; this document always writes "logical fact" in full.)
+
+A support from *n1* to *n2* is *anchored in* the logical fact that *c* is equivalent to *p*, for any statements *c* and *p* such that *n1* gives *c* and *n2* assumes *p*. An attack from *n1* to *n2* is anchored in the logical fact that *c* conflicts with *p*, under the same condition. A relation may be anchored in several logical facts. In Alloy, each logical fact is represented by the pair *c* → *p*.
 
 ```alloy
--- The witnesses of a support from n1 to n2: c -> p such that n1 gives c,
--- n2 assumes p, and c is equivalent to p.
-fun supportWitnesses[n1, n2: Node]: Statement -> Statement {
+-- The logical facts a support from n1 to n2 is anchored in, as pairs
+-- c -> p: n1 gives c, n2 assumes p, and c is equivalent to p.
+fun supportAnchoredIn[n1, n2: Node]: Statement -> Statement {
   (n1.gives -> n2.assumes) & equivalence
 }
 
--- The witnesses of an attack from n1 to n2: c -> p such that n1 gives c,
--- n2 assumes p, and c conflicts with p.
-fun attackWitnesses[n1, n2: Node]: Statement -> Statement {
+-- The logical facts an attack from n1 to n2 is anchored in, as pairs
+-- c -> p: n1 gives c, n2 assumes p, and c conflicts with p.
+fun attackAnchoredIn[n1, n2: Node]: Statement -> Statement {
   (n1.gives -> n2.assumes) & conflicts
 }
 ```
 
-A support or attack between two distinct nodes is grounded if it has a witness. A node never grounds a relation to itself.
+A support or attack between two distinct nodes is anchored if it is anchored in some logical fact. A relation from a node to itself is never anchored.
 
 ```alloy
--- n1 -> n2 is in groundedSupports iff a support from n1 to n2 is grounded.
-fun groundedSupports: Node -> Node {
-  { n1, n2: Node | n1 != n2 and some supportWitnesses[n1, n2] }
+-- n1 -> n2 is in anchoredSupports iff a support from n1 to n2 is anchored.
+fun anchoredSupports: Node -> Node {
+  { n1, n2: Node | n1 != n2 and some supportAnchoredIn[n1, n2] }
 }
 
--- n1 -> n2 is in groundedAttacks iff an attack from n1 to n2 is grounded.
-fun groundedAttacks: Node -> Node {
-  { n1, n2: Node | n1 != n2 and some attackWitnesses[n1, n2] }
+-- n1 -> n2 is in anchoredAttacks iff an attack from n1 to n2 is anchored.
+fun anchoredAttacks: Node -> Node {
+  { n1, n2: Node | n1 != n2 and some attackAnchoredIn[n1, n2] }
 }
 ```
 
-So an attack on an argument is grounded only through the argument's premises. A rebuttal of an argument's main conclusion is grounded as an attack on that statement.
+So an attack on an argument is anchored only through the argument's premises. A rebuttal of an argument's main conclusion is anchored as an attack on that statement.
 
 #### Reconciliation
 
-Comparing asserted with grounded relations assigns every support or attack between two nodes one of four statuses:
+Comparing asserted with anchored relations assigns every support or attack between two nodes one of four statuses:
 
-| Status | Asserted | Grounded |
+| Status | Asserted | Anchored |
 |---|---|---|
 | **confirmed** | yes | yes |
 | **implicit** | no | yes |
-| **ungrounded** | yes | no, and neither source nor target is a sketched argument |
+| **unanchored** | yes | no, and neither source nor target is a sketched argument |
 | **undetermined** | yes | no, because the source or the target is a sketched argument |
 
-A sketched argument gives and assumes nothing, so relations to or from it cannot be grounded; they are undetermined rather than ungrounded. Several asserted relations with the same type, source and target share one status. A parser or editor MAY assert implicit relations.
+A sketched argument gives and assumes nothing, so relations to or from it cannot be anchored; they are undetermined rather than unanchored. Several asserted relations with the same type, source and target share one status. A parser or editor MAY assert implicit relations.
 
 ```alloy
--- An asserted support or attack is grounded.
-pred grounded[r: Support + Attack] {
-  r in Support implies r.source -> r.target in groundedSupports
-  r in Attack  implies r.source -> r.target in groundedAttacks
+-- An asserted support or attack is anchored.
+pred anchored[r: Support + Attack] {
+  r in Support implies r.source -> r.target in anchoredSupports
+  r in Attack  implies r.source -> r.target in anchoredAttacks
 }
 
 -- An asserted support or attack involves a sketched argument.
@@ -627,17 +640,17 @@ pred involvesSketchedArgument[r: Support + Attack] {
   some (r.source + r.target) & { a: Argument | no a.inferences }
 }
 
--- Grounded supports and attacks that are not asserted.
+-- Anchored supports and attacks that are not asserted.
 fun implicitSupports: Node -> Node {
-  groundedSupports - { n1, n2: Node | some r: Support | r.source = n1 and r.target = n2 }
+  anchoredSupports - { n1, n2: Node | some r: Support | r.source = n1 and r.target = n2 }
 }
 
 fun implicitAttacks: Node -> Node {
-  groundedAttacks - { n1, n2: Node | some r: Attack | r.source = n1 and r.target = n2 }
+  anchoredAttacks - { n1, n2: Node | some r: Attack | r.source = n1 and r.target = n2 }
 }
 ```
 
-Ungrounded relations are reported by the diagnostic `ungroundedRelation` (see [Diagnostics](#diagnostics)).
+Unanchored relations are reported by the diagnostic `unanchoredRelation` (see [Diagnostics](#diagnostics)).
 
 ### Subdebates
 
@@ -692,9 +705,9 @@ check nestingIsAcyclic {
   no g, h: Subdebate | nestedIn[g, h] and nestedIn[h, g]
 } for 6 but 24 Entity
 
--- An argument attacks another argument, and the attack is grounded.
-run groundedArgumentAttack {
-  some r: Attack | r.source + r.target in Argument and grounded[r]
+-- An argument attacks another argument, and the attack is anchored.
+run anchoredArgumentAttack {
+  some r: Attack | r.source + r.target in Argument and anchored[r]
 } for 5 but 20 Entity
 
 -- An implicit support between two arguments.
@@ -812,9 +825,9 @@ Diagnostics are ordered like the model: by the layer whose content they check. A
 | `argumentSelfLoop` | WARNING | a relation from an argument to itself |
 | `supportAndAttack` | WARNING | an argument and a statement linked by both a support and an attack |
 | `duplicateDialecticalRelation` | INFO | a relation with the same type, source and target as another |
-| **Grounding** | | |
-| `ungroundedRelation` | INFO | an asserted relation that is not grounded |
-| `implicitRelation` | INFO | a grounded support or attack that is not asserted |
+| **Anchoring** | | |
+| `unanchoredRelation` | INFO | an asserted relation that is not anchored |
+| `implicitRelation` | INFO | an anchored support or attack that is not asserted |
 
 ### Nodes
 
@@ -933,17 +946,17 @@ pred duplicateDialecticalRelation[r: DialecticalRelation] {
 }
 ```
 
-### Grounding
+### Anchoring
 
 ```alloy
--- INFO. An asserted support or attack is not grounded, although neither
+-- INFO. An asserted support or attack is not anchored, although neither
 -- its source nor its target is a sketched argument.
-pred ungroundedRelation[r: Support + Attack] {
-  not grounded[r]
+pred unanchoredRelation[r: Support + Attack] {
+  not anchored[r]
   not involvesSketchedArgument[r]
 }
 
--- INFO. A support or attack from this node is grounded but not asserted.
+-- INFO. A support or attack from this node is anchored but not asserted.
 -- Implicit relations are not entities, so the finding focuses on their
 -- source; its message names the targets.
 pred implicitRelation[n: Node] {
