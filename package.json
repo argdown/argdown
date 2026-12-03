@@ -25,16 +25,16 @@
   },
   "readmeFilename": "Readme.md",
   "devDependencies": {
-    "@changesets/cli": "^2.29.7",
-    "@eslint/js": "^9.15.0",
-    "@typescript-eslint/eslint-plugin": "^8.18.0",
-    "@typescript-eslint/parser": "^8.18.0",
-    "eslint": "^9.15.0",
-    "lerna": "^9.0.1",
-    "prettier": "^3.7.4",
-    "tsx": "^4.21.0",
+    "@changesets/cli": "^2.31.1",
+    "@eslint/js": "^9.39.5",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^9.39.5",
+    "lerna": "^9.0.7",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
     "typescript": "5.9.3",
-    "typescript-eslint": "^8.18.0"
+    "typescript-eslint": "^8.74.0"
   },
   "packageManager": "yarn@4.9.4",
   "engines": {
