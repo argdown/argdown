@@ -9,6 +9,11 @@
 | **Created** | 2026-12-01 |
 | **Related** | RFC 0001 (Argdown language definition) |
 
+<!-- 
+Design this as a classic extension of argdown core semantics AND syntax!
+
+-->
+
 The Argdown model (RFC 0001) gives logical relations an intended reading, but no semantics: nothing in it says which combinations of true and false statements a model allows. Classical semantics supplies this. Every statement is read as a propositional atom, every logical relation and every inference as a constraint on truth values. On that basis, this document defines when a debate is consistent, which statements entail or exclude each other, and a stronger, classical form of dialectical grounding.
 
 Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. Classical semantics thus assumes that every inference in the model is valid.
@@ -190,17 +195,17 @@ check equivalenceIsSound {
   all v: Valuation | satisfies[v, LogicalTheory] implies
     all s1, s2: Statement | s1 -> s2 in equivalence implies
       (s1 in v.trueStatements iff s2 in v.trueStatements)
-} for 5
+} for 5 but 20 Entity
 
 -- Conflict, as derived for grounding, is classically sound.
 check conflictIsSound {
   all v: Valuation | satisfies[v, LogicalTheory] implies
     no s1, s2: Statement |
       s1 -> s2 in conflicts and s1 + s2 in v.trueStatements
-} for 5
+} for 5 but 20 Entity
 ```
 
-The remaining commands use classical entailment and therefore assume `allValuations`. With at most three statements, eight valuations suffice.
+The remaining commands use classical entailment and therefore assume `allValuations`. They limit the model to three statements, for which eight valuations suffice.
 
 ```alloy
 -- Classical grounding extends grounding.
@@ -209,7 +214,7 @@ check classicalGroundingExtendsGrounding {
     groundedSupports in classicallyGroundedSupports[DebateTheory]
     groundedAttacks  in classicallyGroundedAttacks[DebateTheory]
   }
-} for 3 but 8 Valuation
+} for 3 but 3 Statement, 8 Valuation, 12 Entity
 
 -- A consistent debate with a support that is classically grounded,
 -- but not grounded.
@@ -217,7 +222,7 @@ run classicalOnlySupport {
   allValuations
   consistent[DebateTheory]
   some (classicallyGroundedSupports[DebateTheory] - groundedSupports)
-} for 3 but 8 Valuation
+} for 3 but 3 Statement, 8 Valuation, 12 Entity
 ```
 
 ## Diagnostics
