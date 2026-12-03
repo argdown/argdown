@@ -83,6 +83,16 @@ const input = `
 <c>: Pretty, pretty, pretty, pretty good. {proponent: Larry David}
 `;
 
+// We have to create a request with the input and our process
+const request: IArgdownRequest = {
+    input,
+    process: "says-who-map"
+}
+// Now we can run our request and hopefully we will get the svg data back:
+const response = argdown.run(request);
+console.log(response.svg);
+```
+
 For more information about how the `ArgdownApplication` class manages plugins, processors and processes, please consult the [API documents](/api/) of `@argdown/core` and `@argdown/node`.
 
 If you need further help integrating Argdown into your own application or writing custom plugins, you can also open an issue in the [Argdown Github repository](https://github.com/argdown/argdown/issues).

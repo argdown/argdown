@@ -36,7 +36,7 @@ Everything for deployment:
 
 ```bash
 cd docs/.vitepress/dist
-git clone -b gh-pages https://github.com/argdown/argdown.git .
+git clone -b gh-pages git@github.com:argdown/argdown.git .
 yarn run build:all
 git add -A
 git commit -m "update docs"
