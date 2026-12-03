@@ -32,30 +32,30 @@
   "license": "MIT",
   "devDependencies": {
     "@argdown/web-components": "workspace:^",
-    "@types/chai": "^5.2.2",
+    "@types/chai": "^5.2.3",
     "@types/lodash.defaultsdeep": "^4.6.9",
     "@types/mdast": "^4.0.4",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^22.15.24",
+    "@types/node": "^22.20.7",
     "@types/unist": "^3.0.3",
-    "chai": "^4.3.10",
-    "mocha": "^11.5.0",
+    "chai": "^4.5.0",
+    "mocha": "^11.8.0",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "rehype-stringify": "^10.0.1",
     "remark": "15.0.1",
     "remark-html": "16.0.1",
     "remark-rehype": "^11.1.2",
-    "rimraf": "^6.0.1",
+    "rimraf": "^6.1.4",
     "typescript": "5.9.3",
-    "vite": "^7.3.3"
+    "vite": "^8.4.1"
   },
   "dependencies": {
     "@argdown/core": "workspace:^",
     "lodash.defaultsdeep": "^4.6.1",
     "unist-builder": "4.0.0",
-    "unist-util-is": "6.0.0",
-    "unist-util-visit": "5.0.0"
+    "unist-util-is": "6.0.1",
+    "unist-util-visit": "5.2.0"
   },
   "browserslist": [
     "last 2 Chrome versions"

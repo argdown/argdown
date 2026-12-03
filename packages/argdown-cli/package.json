@@ -29,7 +29,7 @@
     "@argdown/node": "workspace:^",
     "import-global": "^1.1.1",
     "markdown-it": "^14.1.0",
-    "yargs": "^18.0.0"
+    "yargs": "^18.2.0"
   },
   "bin": {
     "argdown": "./dist/cli.js"
@@ -55,16 +55,16 @@
   "preferGlobal": true,
   "devDependencies": {
     "@argdown/image-export": "workspace:^",
-    "@types/chai": "^5.2.2",
+    "@types/chai": "^5.2.3",
     "@types/chai-fs": "^2.0.5",
-    "@types/markdown-it": "^14.1.2",
+    "@types/markdown-it": "~14.1.2",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^22.15.24",
+    "@types/node": "^22.20.7",
     "@types/yargs": "^17.0.35",
-    "chai": "^4.3.10",
+    "chai": "^4.5.0",
     "chai-fs": "^2.0.0",
-    "mocha": "^11.1.0",
-    "rimraf": "^6.0.1",
+    "mocha": "^11.8.0",
+    "rimraf": "^6.1.4",
     "typescript": "5.9.3"
   },
   "packageManager": "yarn@4.9.4"

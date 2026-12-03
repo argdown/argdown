@@ -47,69 +47,45 @@ declare module "@argdown/core" {
 
 export const findElementAtPositionPlugin: IArgdownPlugin = {
   name: "FindElementAtPositionPlugin",
-  prepare: <IRequestHandler>((request) => {
+  prepare: (request) => {
     request.findElementAtPosition = request.findElementAtPosition || {};
-  }),
+  },
   tokenListeners: {
-    [TokenNames.ARGUMENT_REFERENCE]: <ITokenNodeHandler>((
-      request,
-      response,
-      token
-    ) => {
+    [TokenNames.ARGUMENT_REFERENCE]: (request, response, token) => {
       if (positionIsInRange(token, request.findElementAtPosition!)) {
         const argument = response.arguments![token.title!];
         response.elementAtPosition = argument;
       }
-    }),
-    [TokenNames.ARGUMENT_MENTION]: <ITokenNodeHandler>((
-      request,
-      response,
-      node
-    ) => {
+    },
+    [TokenNames.ARGUMENT_MENTION]: (request, response, node) => {
       if (positionIsInRange(node, request.findElementAtPosition!)) {
         const argument = response.arguments![node.title!];
         response.elementAtPosition = argument;
       }
-    }),
-    [TokenNames.ARGUMENT_DEFINITION]: <ITokenNodeHandler>((
-      request,
-      response,
-      node
-    ) => {
+    },
+    [TokenNames.ARGUMENT_DEFINITION]: (request, response, node) => {
       if (positionIsInRange(node, request.findElementAtPosition!)) {
         const statement = response.arguments![node.title!];
         response.elementAtPosition = statement;
       }
-    }),
-    [TokenNames.STATEMENT_REFERENCE]: <ITokenNodeHandler>((
-      request,
-      response,
-      node
-    ) => {
+    },
+    [TokenNames.STATEMENT_REFERENCE]: (request, response, node) => {
       if (positionIsInRange(node, request.findElementAtPosition!)) {
         const statement = response.statements![node.title!];
         response.elementAtPosition = statement;
       }
-    }),
-    [TokenNames.STATEMENT_MENTION]: <ITokenNodeHandler>((
-      request,
-      response,
-      node
-    ) => {
+    },
+    [TokenNames.STATEMENT_MENTION]: (request, response, node) => {
       if (positionIsInRange(node, request.findElementAtPosition!)) {
         const statement = response.statements![node.title!];
         response.elementAtPosition = statement;
       }
-    }),
-    [TokenNames.STATEMENT_DEFINITION]: <ITokenNodeHandler>((
-      request,
-      response,
-      node
-    ) => {
+    },
+    [TokenNames.STATEMENT_DEFINITION]: (request, response, node) => {
       if (positionIsInRange(node, request.findElementAtPosition!)) {
         const statement = response.statements![node.title!];
         response.elementAtPosition = statement;
       }
-    })
+    }
   }
 };

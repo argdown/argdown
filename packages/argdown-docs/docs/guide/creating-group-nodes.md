@@ -128,6 +128,8 @@ If you want to have more control over which statement or argument is in which gr
 
 The flag will put the statement or argument in the group of the current section, even if it is used with a statement or argument reference.
 
+Setting the flag to false works the other way round: the statement or argument is not put in the group of the current section, even if it is defined there. This also holds for a reconstructed argument: if the argument description directly preceding the premise-conclusion-structure has `{isInGroup: false}`, the reconstruction does not put the argument in the group of its section.
+
 Note that it makes only sense to set the flag once to true. If you use it a second time in a second section, the first flag will be overriden.
 
 The flag will also be ignored if the `isGroup` flag of the current section is set to false or if the current section is outside of the current `groupDepth`.
