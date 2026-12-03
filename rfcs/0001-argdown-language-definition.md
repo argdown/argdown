@@ -7,7 +7,7 @@
 | **Status** | Draft |
 | **Authors** | Gregor Betz |
 | **Created** | 2026-12-01 |
-| **Related** | RFC 0002 (data model), RFC 0003 (validation), RFC 0004 (dialectical grounding), RFC 0005 (classical semantics), RFC 0007 (syntax), RFC 0008 (parser architecture); planned: RFC 0006 (RDF/SHACL encoding) |
+| **Related** |  |
 
 ## Contents
 
@@ -18,6 +18,7 @@
     - [Relation trees](#relation-trees)
     - [Relation lists](#relation-lists)
     - [Reconstructions](#reconstructions)
+    - [Ambiguity resolution](#ambiguity-resolution)
     - [Syntactic constraints](#syntactic-constraints)
     - [Lists](#lists)
     - [Inline layer](#inline-layer)
@@ -51,7 +52,7 @@
 
 The syntax is specified in two layers, following the Python language reference:
 
-1. The **lexical layer**, specified in prose, turns the source text into a stream of tokens. It handles indentation, line continuation and comments.
+1. The **lexical layer**, specified in prose, turns the source text into a stream of tokens. It handles comments, line continuation and indentation.
 2. The **syntactic layer**, specified as a grammar in [W3C-style EBNF](https://www.w3.org/TR/xml/#sec-notation), runs over that token stream.
 
 Argdown is indentation-sensitive, so it is not context-free over raw characters. Indentation is therefore resolved in the lexical layer: the grammar sees `INDENT` and `DEDENT` tokens, never leading whitespace.
@@ -60,15 +61,15 @@ The `argdown` code blocks in this document are illustrative and non-normative. W
 
 ### Lexical layer
 
-**Comments.** `//` up to the end of the line and `/* … */` (possibly spanning several lines) are comments. They are removed before any further processing. A comment starts only at the start of a physical line or directly after a whitespace character: `//` or `/*` preceded by any other character is plain text. So `https://example.org` and `src/*.ts` contain no comment, while `[T]: text // note` ends in one. A block comment ends at the first `*/`, whatever precedes it.
+The lexer turns the source text into tokens in four steps: it splits the text into source lines, removes comments, groups the remaining lines into element lines, and emits tokens.
 
-To write a literal `//` or `/*` after whitespace, escape its first character: `\//` and `\/*`. The marker is then preceded by a backslash, not by whitespace, so it starts no comment, and the escape is resolved later like any other (see `Escape` in the [inline layer](#inline-layer)), leaving the text `//` or `/*`. This works wherever escapes are recognized, that is, in inline text and in inference specs. In data and front matter, which have no escapes, a `//` or `/*` after whitespace always starts a comment.
+**1. Source lines.** The source text is split at line breaks into *source lines*. A source line is *blank* if it contains nothing but whitespace. The *indentation* of a non-blank source line is the whitespace before its first non-whitespace character, even if that character begins a comment.
 
-**Removing comments.** A `//` comment is removed up to, but not including, the line break that ends it. A block comment is removed from `/*` through `*/`, including any line breaks inside it, so the physical lines it spans are joined: whatever follows the `*/` continues the line on which the comment began.
+If the document begins with a source line `===`, the source lines up to the next `===` line are front matter. They are exempt from the following steps and passed to the grammar unchanged, one `YamlLine` each. Argdown comments and markers are not recognized in front matter; YAML has comments of its own.
 
-**Comment-only lines.** A line that is empty or contains only whitespace after comments are removed, but was not blank in the source, is dropped. It is not a blank line, and it does not end the current logical line. Only a line that is blank in the source is a blank line.
+**2. Comments.** `//` up to the end of the line and `/* … */` are comments. A comment starts only at the start of a source line or directly after whitespace: `//` or `/*` preceded by any other character is plain text. So `https://example.org` and `src/*.ts` contain no comment, while `[T]: text // note` ends in one. A block comment ends at the first `*/`.
 
-**Indentation is measured in the source.** A line's indentation is the whitespace before its first non-whitespace character in the source, before comments are removed, even if that character begins a comment.
+Comments are removed. A `//` comment is removed up to, but not including, its line break. A block comment is removed from `/*` through `*/`, line breaks included, so the source lines it spans become one: whatever follows the `*/` continues the source line on which the comment began, which keeps its indentation. A non-blank source line with nothing but whitespace left is a *comment-only line* and is dropped. It is not a blank line, and it neither starts nor ends an element line.
 
 ```argdown
 [Nuclear]: We should build /* more on
@@ -78,9 +79,9 @@ since demand for electricity keeps growing.
   /* objection */ <- [Waste]: Nuclear waste stays dangerous for millennia.
 ```
 
-The block comment joins the first two physical lines into one: `[Nuclear]: We should build  more nuclear power plants,`. The third line is a comment-only line and is dropped, so the fourth line continues the statement. The last line is indented by two spaces, measured before its comment is removed, so `[Waste]` attacks `[Nuclear]`.
+The block comment turns the first two source lines into one: `[Nuclear]: We should build  more nuclear power plants,`. The third source line is a comment-only line and is dropped, so the fourth continues the statement. The last source line has an indentation of two spaces, so `[Waste]` attacks `[Nuclear]`.
 
-**Logical lines.** The grammar works on logical lines, not physical ones. A non-blank physical line continues the preceding logical line unless it starts a new element, that is, unless (after its indentation) it begins with one of the following *markers*, or unless the whole physical line is a relation line (see [Relation lists](#relation-lists)):
+**3. Element lines.** The grammar works on *element lines*: lines in the grammar's sense, each holding one element, such as a heading, a relation, a PCS statement or a line of dashes. An element line consists of one or more source lines. A source line starts a new element line if it is the first non-blank source line after a blank line or after the start of the document, if it is a relation line as a whole (see [Relation lists](#relation-lists)), or if, after its indentation, it begins with one of the following *markers*:
 
 - a heading marker (`#`, `##`, …) followed by whitespace;
 - a relation symbol followed by whitespace;
@@ -89,9 +90,13 @@ The block comment joins the first two physical lines into one: `[Nuclear]: We sh
 - a list marker (`*` or a number followed by `.`) followed by whitespace;
 - the front-matter delimiter `===`, followed by the end of the line.
 
-The continuation is joined to the preceding line with a single space. A blank line always ends the current logical line.
+Any other source line is a *continuation line*. It is appended to the current element line with a single space, and its indentation is ignored. A blank line ends the current element line. Markers are recognized after comments are removed, so `  /* objection */ <- [Waste]` begins with the marker `<-`.
 
-Since a marker must be followed by whitespace, text such as `#ecology`, `*really*`, `**not**` or `_very_` at the start of a physical line is no marker and continues the logical line. Text that does look like a marker, such as `- and so on`, `(2019) found` or `2026. The`, is escaped with a backslash: `\- and so on`, `\(2019) found`, `\2026. The`. A line that begins with a backslash begins with no marker, so it continues the logical line, and the escape is resolved later like any other (see `Escape` in the [inline layer](#inline-layer)), leaving the text `- and so on`.
+A source line that consists of dashes only is never continued: the next source line starts a new element line. In a multi-line inference, the spec between the two dash lines therefore forms an element line of its own (see [Reconstructions](#reconstructions)).
+
+Since a marker must be followed by whitespace, text such as `#ecology`, `*really*`, `**not**` or `_very_` at the start of a source line is no marker, and the source line is a continuation line.
+
+**Escapes.** A backslash keeps the character after it from being recognized. `\//` and `\/*` start no comment, since the `//` or `/*` is preceded by a backslash, not by whitespace. `\- and so on`, `\(2019) found` and `\2026. The` begin with no marker, so they are continuation lines. The backslash stays in the text and is removed later as an `Escape` (see the [inline layer](#inline-layer)), leaving `//`, `- and so on`, and so on. Escapes are recognized in inline text and in inference specs. Data have no escapes, so in data a `//` or `/*` after whitespace always starts a comment.
 
 ```argdown
 [Nuclear]: Nuclear power is safe. A study
@@ -101,35 +106,25 @@ Since a marker must be followed by whitespace, text such as `#ecology`, `*really
   <- [Waste]: Nuclear waste stays dangerous for millennia.
 ```
 
-The first four physical lines form one logical line, the definition of `[Nuclear]`. Without the backslashes, `(2019)` would start a PCS statement and `-` an attack.
+The first four source lines form one element line, the definition of `[Nuclear]`. Without the backslashes, `(2019)` would start a PCS statement and `-` an attack.
 
-**Tokens.** The lexer emits:
+**4. Tokens.** The lexer emits:
 
-- `NEWLINE` at the end of each logical line;
-- `INDENT` when a logical line is indented more deeply than the preceding one, and one `DEDENT` for each indentation level closed when it is indented less deeply;
+- `NEWLINE` at the end of each element line;
+- `INDENT` when an element line is indented more deeply than the preceding one, and one `DEDENT` for each indentation level closed when it is indented less deeply;
 - `BLANK` for one or more consecutive blank lines, which separate blocks.
 
-Indentation levels are kept on a stack, as in Python. A logical line whose indentation matches no level on the stack is an error.
-
-```argdown
-// Comments are removed before anything else.
-[Nuclear]: We should build more nuclear power plants,
-since demand for electricity keeps growing.
-  <- [Waste]: A relation symbol starts a new logical line,
-  and this physical line continues it.
-    <+ [Storage]: Indented more deeply, so a child of the waste objection.
-  - [Cost]: Back at the first level, so a child of the thesis.
-```
-
-This snippet has four logical lines. The lexer emits `INDENT` before the line of `[Waste]`, `INDENT` before `[Storage]`, and one `DEDENT` before `[Cost]`.
+The indentation of an element line is that of its first source line. Indentation levels are kept on a stack, as in Python. An element line whose indentation matches no level on the stack is an error.
 
 ```argdown
 [Nuclear]: We should build more nuclear power plants.
-    <- [Waste]: Indented four spaces.
-  <- [Cost]: Indented two spaces, which matches no level on the stack.
+  <- [Waste]: Nuclear waste stays dangerous for millennia.
+    <+ [Storage]: Deep geological storage is safe.
+  - [Cost]: Nuclear power is too expensive.
+ <- [Delay]: Indented by one space.
 ```
 
-The third line is a lexical error: closing the level of four spaces leads back to level zero, not to two.
+The lexer emits `INDENT` before `[Waste]`, `INDENT` before `[Storage]`, and one `DEDENT` before `[Cost]`. The last element line is an error: closing the level of two spaces leads back to level zero, not to one.
 
 ### Syntactic layer
 
@@ -190,15 +185,6 @@ AnonStatement   ::= Inline          /* untitled statement */
 
 The bare symbols `+`, `-` and `_` are shorthand for `<+`, `<-` and `<_`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The symmetric symbols `><` and `==` have no direction: they relate parent and child as members of a logical relation. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [From Syntax to Model](#dialectical-and-logical-relations).
 
-**Definitions and references take precedence.** Every line could be the text of an anonymous statement, so the grammar is ambiguous here. An element, in a relation tree or a PCS statement, that matches `StatementDef`, `StatementRef`, `ArgumentDef` or `ArgumentRef` is that element, not an anonymous statement: `[T]: text` defines a statement, and `[T]` or `<A>` alone is a reference. An element that begins with `[…]` or `<…>` but matches none of these is an anonymous statement:
-
-```argdown
-[Nuclear] is overrated.
-  <- <Climate>
-```
-
-The first line is an anonymous statement with the text "[Nuclear] is overrated.", and `<Climate>` attacks that statement, not `[Nuclear]`. As everywhere in inline content, the bracketed `[Nuclear]` is plain text, not a reference (see the [inline layer](#inline-layer)). An author who meant to define `[Nuclear]` needs the colon: `[Nuclear]: Nuclear power is overrated.`
-
 ```argdown
 [Nuclear]: We should build more nuclear power plants.
   <+ <Climate>: Nuclear power is low-carbon.
@@ -210,16 +196,14 @@ The first line is an anonymous statement with the text "[Nuclear] is overrated."
   == [Expand]: Nuclear capacity should grow.
 ```
 
-Read line by line: the argument `<Climate>` supports `[Nuclear]`, and `<Lifecycle>` undercuts `<Climate>`; `[Waste]` attacks `[Nuclear]` and `[Storage]` attacks `[Waste]`; `[Nuclear]` attacks `[Coal]` (an outgoing relation); `[Nuclear]` and `[Phase-out]` are contradictory, and `[Nuclear]` and `[Expand]` are equivalent. The data `{source: report}` belong to `[Waste]`, the element on their line.
-
-An undercut targets an argument or an inference, never a statement. An incoming undercut (`<_` or `_`) beneath a statement, and an outgoing undercut (`_>`) whose child is a statement, are syntax errors (see [Syntactic constraints](#syntactic-constraints)). The one exception is an incoming undercut beneath the conclusion of an inference in a reconstruction, which targets that inference (see [Reconstructions](#reconstructions)).
+Read line by line: the argument `<Climate>` supports `[Nuclear]`, and `<Lifecycle>` undercuts `<Climate>`; `[Waste]` attacks `[Nuclear]` and `[Storage]` attacks `[Waste]`; `[Nuclear]` attacks `[Coal]` (an outgoing relation); `[Nuclear]` and `[Phase-out]` are contradictory, and `[Nuclear]` and `[Expand]` are equivalent. The data `{source: report}` belong to `[Waste]`, the element on their line. Undercuts never target statements (see [Syntactic constraints](#syntactic-constraints)).
 
 #### Relation lists
 
 A relation list is a block of relation lines. Each line connects elements that are defined elsewhere, using infix relation symbols. There are two kinds of relation line:
 
 - A **binary line** uses binary symbols. It may be a chain: each symbol relates the two elements next to it.
-- An **n-ary line** uses a single n-ary symbol between all of its elements, and the whole line is one relation. There are two n-ary symbols: `|`, for exhaustiveness (at least one of the statements is true), and `!`, for exclusiveness (at most one of the statements is true). Note that `|` and `!` look alike but say very different things.
+- An **n-ary line** uses a single n-ary symbol between all of its elements, and the whole line is one relation. There are two n-ary symbols: `|`, for exhaustiveness (at least one of the statements is true), and `!`, for exclusiveness (at most one of the statements is true).
 
 ```ebnf
 RelationList    ::= RelationLine+
@@ -240,79 +224,52 @@ BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><' | '=='
 [Rain] ! [Snow] ! [Dry]
 ```
 
-The fourth line is a chain; the last two lines are n-ary lines (see [From Syntax to Model](#dialectical-and-logical-relations) for the relations they yield). Since the grammar separates the two kinds of line, n-ary symbols cannot be mixed with binary symbols or with each other: neither `[A] | [B] -> [C]` nor `[A] | [B] ! [C]` is a relation line. The n-ary symbols occur only in relation lines, never in relation trees. Relation lines carry no data: a `{…}` element is not allowed in them.
-
-The rules for relation lines are:
-
-- **Only references.** Elements are referenced, not defined: `[T]: text` cannot appear in a relation line.
-- **Only directed symbols.** The bare symbols `+`, `-` and `_` are not allowed in relation lines, since between two elements they have no direction.
-- **Undercuts do not target statements.** In `x _> y` the target is `y`, and in `x <_ y` the target is `x`. In both cases, the target must be an `ArgumentRef` (see [Syntactic constraints](#syntactic-constraints)).
-- **Relation lines take precedence.** A line that matches `RelationLine` as a whole is a relation line, even though it would also match an anonymous statement whose text contains references. So `[A] -> [B]` is never the text of an anonymous statement.
+The fourth line is a chain; the last two lines are n-ary lines. As the grammar shows, relation lines contain only references and no data, and they do not mix n-ary symbols with each other or with binary symbols. The bare symbols `+`, `-` and `_` are not binary symbols, since between two elements they have no direction.
 
 #### Reconstructions
 
-A reconstruction is a premise-conclusion structure (PCS), optionally preceded by an argument header. Relations may be attached to the labelled statements of the PCS, but not to the argument header.
+A reconstruction is a premise-conclusion structure (PCS), optionally preceded by an argument header.
 
-The parent of the relations indented beneath a PCS statement is that statement, not the argument. As everywhere, an undercut must not target a statement (see [Relation trees](#relation-trees)). Outgoing undercuts (`_>`) to an argument are allowed beneath any PCS statement. Incoming undercuts (`<_` or `_`) are allowed only beneath a conclusion, where they are a shorthand for undercutting the inference (see below); beneath a premise that is not a conclusion they are a syntax error.
+```ebnf
+Reconstruction     ::= (ArgHeader BLANK?)? (PcsStatement+ Inference)+ PcsStatement
+ArgHeader          ::= (ArgumentDef | ArgumentRef) Data? NEWLINE
+PcsStatement       ::= '(' PcsLabel ')' S (StatementDef | StatementRef | AnonStatement)
+                       Data? NEWLINE Children?
+PcsLabel           ::= [A-Za-z0-9_]* [0-9]   /* ends with a digit: 1, P1, C_2 */
 
-An inference line may be followed by indented incoming undercuts (`<_` or `_`), whose target is that inference. No other relations may be indented beneath an inference line: an inference is never the source of a relation, and only undercuts target inferences.
-
-```argdown
-<A>
-
-(1) s1
-(2) s2
------
-  <_ <B>
-(3) s3
+Inference          ::= InferenceLine InferenceUndercuts?
+InferenceLine      ::= Dashes NEWLINE                                      /* bare */
+                     | Dashes S InferenceBody S Dashes NEWLINE             /* one line */
+                     | Dashes NEWLINE InferenceBody NEWLINE Dashes NEWLINE /* three lines */
+Dashes             ::= '--' '-'*
+InferenceBody      ::= InferenceSpec Data? | Data
+InferenceSpec      ::= (PcsStatementRef | SpecChar)+
+SpecChar           ::= Escape | [^{\\\n]     /* plain text, no inline markup */
+PcsStatementRef    ::= '@' PcsLabel          /* '@' not preceded by a letter, digit or '_' */
+InferenceUndercuts ::= INDENT InferenceUndercut+ DEDENT
+InferenceUndercut  ::= ('<_' | '_') S Element Data? NEWLINE Children?
 ```
 
-Here argument B undercuts the inference from (1) and (2) to (3). As a shorthand, an undercut of an inference may also be written beneath the inference's conclusion, the statement directly after the inference line. This is convenient when the conclusion carries other relations as well. The following is equivalent to the example above:
-
 ```argdown
-<A>
+<Modus ponens>
 
-(1) s1
-(2) s2
------
-(3) s3
-  <_ <B>
-```
-
-An incoming undercut beneath a conclusion never targets the statement itself.
-
-```argdown
 (P1) P
   <+ <Supporting argument>
   - [Objection]: Not P.
 (P2) If P then C
-----
+-- modus ponens --
 (C1) C
   +> [Further claim]
   _> <Rival argument>
 ```
 
-```ebnf
-Reconstruction    ::= (ArgHeader BLANK?)? (PcsStatement+ Inference)+ PcsStatement
-ArgHeader         ::= (ArgumentDef | ArgumentRef) Data? NEWLINE
-PcsStatement      ::= '(' PcsLabel ')' S (StatementDef | StatementRef | AnonStatement)
-                      Data? NEWLINE Children?
+This reconstruction of `<Modus ponens>` has two premises, one inference and the conclusion (C1). Relations are attached to (P1) and (C1).
 
-Inference         ::= '--' '-'* NEWLINE? InferenceSpec? Data? NEWLINE? '--' '-'* NEWLINE
-                      InferenceUndercuts?
-InferenceUndercuts ::= INDENT InferenceUndercut+ DEDENT
-InferenceUndercut ::= ('<_' | '_') S Element Data? NEWLINE Children?
-InferenceSpec     ::= (PcsStatementRef | SpecChar)+
-SpecChar          ::= Escape | [^{\\\n]     /* plain text, no inline markup */
-PcsStatementRef   ::= '@' PcsLabel          /* '@' not preceded by a letter, digit or '_' */
-PcsLabel          ::= [A-Za-z0-9_]* [0-9]   /* ends with a digit: 1, P1, C_2 */
-```
+**PCS labels.** A PCS label consists of letters, digits and underscores and ends with a digit, so `(1)`, `(P1)` and `(C_2)` are PCS statements, while a line starting with `(Note)` or `(sic)` is not.
 
-A PCS label consists of letters, digits and underscores and ends with a digit, so `(1)`, `(P1)` and `(C_2)` are PCS statements, while a line starting with `(Note)` or `(sic)` is not.
+**Argument header.** The argument header may be separated from the first PCS statement by one or more blank lines (see [Ambiguity resolution](#ambiguity-resolution)). Relations cannot be attached to it.
 
-The argument header may be separated from the first PCS statement by one or more blank lines. Since a header on its own line also matches a relation tree without children, the grammar is ambiguous here, and the ambiguity is resolved in favour of the reconstruction: an `ArgumentDef` or `ArgumentRef` on a line of its own, followed by a PCS statement directly or after blank lines, is the header of that reconstruction, not a separate block. An argument element with indented relations beneath it is always a relation tree, since relations cannot be attached to an argument header.
-
-An inference is written on one line (`----`, or `-- this follows from @1 and @2 by modus ponens --`) or across several lines, with the inference spec and its data between two lines of dashes:
+**Inferences.** An inference takes one of three forms: bare dashes (`----`); a single line with a spec, data or both between two runs of dashes (`-- modus ponens --`); or three lines, with the spec and its data between two lines of dashes:
 
 ```argdown
 (P1) P
@@ -325,7 +282,7 @@ this follows from @P1 and @P2 by modus ponens
 
 The *inference spec* is plain text describing the inference. It is not inline Markdown: tags, mentions, statement references and emphasis are not recognized in it. The only structure in a spec are *PCS statement references*: an `@` directly followed by a PCS label, such as `@P1`. A reference refers to a labelled statement of the same reconstruction, not to a statement title. The label is the longest match of `PcsLabel`, so in `@P1,` and `@P1.` the label is `P1`. An `@` directly preceded by a letter, digit or underscore, as in `ann@example1`, does not start a reference.
 
-A backslash escapes the next character, which is then plain text (see `Escape` in the [inline layer](#inline-layer)). In a spec, this is needed for a literal `{`, which would otherwise start the data element, for a literal `\`, and for a literal `@` before a label: `\@P1` is the text `@P1`.
+Escapes work in a spec as in inline text (see [Escapes](#lexical-layer)). In a spec, they are needed for a literal `{`, which would otherwise start the data, for a literal `\`, and for a literal `@` before a label: `\@P1` is the text `@P1`.
 
 ```argdown
 (1) P
@@ -334,9 +291,60 @@ A backslash escapes the next character, which is then plain text (see `Escape` i
 (3) Q
 ```
 
-The spec of this inference is the text "modus ponens from @1 and @2, written {MP} in @1's source", with two PCS statement references, to (1) and (2). The escaped `\@1` is plain text, not a reference. The data `{logic: propositional}` belong to the inference.
+The spec of this inference is the text "modus ponens from @1 and @2, written {MP} in @1's source", with two PCS statement references, to (1) and (2). The data `{logic: propositional}` belong to the inference.
+
+**Relations.** Relations may be attached to PCS statements; their parent is the statement, not the argument. An inference may be followed by indented incoming undercuts (`<_` or `_`), whose target is that inference. No other relations may be indented beneath an inference: an inference is never the source of a relation, and only undercuts target inferences.
+
+```argdown
+<A>
+
+(1) s1
+(2) s2
+-----
+  <_ <B>
+(3) s3
+```
+
+Here argument B undercuts the inference from (1) and (2) to (3). As a shorthand, an undercut of an inference may also be written beneath the inference's conclusion, the statement directly after the inference. This is convenient when the conclusion carries other relations as well. The following is equivalent to the example above:
+
+```argdown
+<A>
+
+(1) s1
+(2) s2
+-----
+(3) s3
+  <_ <B>
+```
+
+An incoming undercut beneath a conclusion thus targets the inference, never the statement. Beneath any other PCS statement, it is an error (see [Syntactic constraints](#syntactic-constraints)).
 
 How an inference's premises and conclusion are determined is specified in [From Syntax to Model](#arguments-and-inferences).
+
+#### Ambiguity resolution
+
+The grammar is ambiguous in a few places, mostly because almost any element line could also be the text of an anonymous statement. The ambiguities are resolved as follows.
+
+1. **Relation lines take precedence.** An element line that matches `RelationLine` as a whole is a relation line, even though it would also match an anonymous statement whose text contains references. So `[A] -> [B]` is never the text of an anonymous statement.
+
+2. **Definitions and references take precedence over anonymous statements.** An element, in a relation tree or a PCS statement, that matches `StatementDef`, `StatementRef`, `ArgumentDef` or `ArgumentRef` is that element: `[T]: text` defines a statement, and `[T]` or `<A>` alone is a reference. An element that begins with `[…]` or `<…>` but matches none of these is an anonymous statement:
+
+   ```argdown
+   [Nuclear] is overrated.
+     <- <Climate>
+   ```
+
+   The first line is an anonymous statement with the text "[Nuclear] is overrated.", and `<Climate>` attacks that statement, not `[Nuclear]`. An author who meant to define `[Nuclear]` needs the colon: `[Nuclear]: Nuclear power is overrated.`
+
+3. **An argument header belongs to the reconstruction that follows it.** A header on its own line also matches a relation tree without children. An `ArgumentDef` or `ArgumentRef` on a line of its own, followed by a PCS statement, directly or after blank lines, is the header of that reconstruction, not a separate block. An argument element with relations indented beneath it is always a relation tree, since relations cannot be attached to an argument header.
+
+4. **Brackets in inline content are plain text.** Inline content contains no statement or argument references. Square and angle brackets in it are plain text unless they belong to a mention (`@[T]`, `@<T>`) or a link (`[text](url)`):
+
+   ```argdown
+   [T]: The following [link] is not a reference, and neither is <this>.
+   ```
+
+   The text of `[T]` contains `[link]` and `<this>` as plain text; the statement has no relation to a statement `[link]` or an argument `<this>`, and neither node is created. Argdown has no Markdown reference-style links: `[link]` does not become a link, even though `[link]: …` elsewhere would look like a CommonMark link reference definition. (In Argdown, it defines a statement.)
 
 #### Syntactic constraints
 
@@ -348,7 +356,7 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | Constraint | Severity | Resolution |
 |---|---|---|
 | **PCS labels are unique.** No two statements in the same reconstruction have the same PCS label. | error | — |
-| **Undercuts do not target statements.** No undercut has a statement as its target: no incoming undercut (`<_` or `_`) is indented beneath a statement, whether a relation-tree element or a PCS statement that is not the conclusion of an inference, no outgoing undercut (`_>`) has a statement as its child, and no undercut in a relation line has a statement reference as its target. | error | — |
+| **Undercuts do not target statements.** Every undercut targets an argument or an inference. So an incoming undercut (`<_` or `_`) is indented beneath an argument, an inference or the conclusion of an inference (where it targets that inference), never beneath any other statement; an outgoing undercut (`_>`) has an argument as its child; and in a relation line, the target of an undercut (`y` in `x _> y`, `x` in `x <_ y`) is an argument reference. | error | — |
 | **Logical relations relate statements.** Both sides of `><` and `==`, in a relation tree or a relation line, are statements. | error | — |
 | **N-ary members are distinct.** No statement title occurs more than once in an n-ary line. | error | — |
 | **PCS statement references point backwards.** Every PCS statement reference `@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
@@ -440,13 +448,7 @@ which even @[Storage] concedes. #ecology #(long term)
 
 The text of `[Waste]` has an italic span, a mention of `[Storage]` and the tags `ecology` and `long term`. The escaped `\#notatag` is plain text. The data `{confidence: 0.8}` are properties of `[Storage]`.
 
-**No references in inline content.** Inline content contains no statement or argument references. Square and angle brackets in it are plain text unless they belong to a mention (`@[T]`, `@<T>`) or a link (`[text](url)`):
-
-```argdown
-[T]: The following [link] is not a reference, and neither is <this>.
-```
-
-The text of `[T]` contains `[link]` and `<this>` as plain text; the statement has no relation to a statement `[link]` or an argument `<this>`, and neither node is created. Argdown has no Markdown reference-style links: `[link]` does not become a link, even though `[link]: …` elsewhere would look like a CommonMark link reference definition. (In Argdown, it defines a statement.)
+Inline content contains no references: brackets in it are plain text unless they belong to a mention or a link (see [Ambiguity resolution](#ambiguity-resolution)).
 
 ## Argdown Model
 
@@ -976,7 +978,7 @@ Each binary symbol yields one relation between two elements. In a relation tree,
 | `+>` | `Support` | parent → child | `x` → `y` |
 | `<-`, `-` | `Attack` | child → parent | `y` → `x` |
 | `->` | `Attack` | parent → child | `x` → `y` |
-| `<_`, `_` | `Undercut` | child → parent; beneath an inference line or a conclusion: child → inference | `y` → `x` |
+| `<_`, `_` | `Undercut` | child → parent; beneath an inference or its conclusion: child → inference | `y` → `x` |
 | `_>` | `Undercut` | parent → child | `x` → `y` |
 | `><` | `Contradictory` | members: parent, child | members: `x`, `y` |
 | `==` | `Equivalent` | members: parent, child | members: `x`, `y` |
@@ -997,14 +999,14 @@ Each occurrence of a binary symbol, and each n-ary line, yields a new relation e
 
 **Statements.** Each PCS statement denotes a statement, by the rules for [nodes](#nodes-1). PCS labels are local to the reconstruction and are not part of the model.
 
-**Inferences.** Each inference line denotes a new `Inference`:
+**Inferences.** Each inference denotes a new `Inference`:
 
-- Its *conclusion* is the statement directly after the inference line.
+- Its *conclusion* is the statement directly after the inference.
 - If the inference spec contains PCS statement references, its *premises* are the referenced statements.
 - Otherwise, its premises are the statements between the previous inference (or the start of the reconstruction) and this inference, together with the conclusion of the previous inference, if any.
 - The inference spec, if present, and the entries of its `Data` are properties of the inference.
 
-**Undercuts of inferences.** Each incoming undercut indented beneath an inference line, or beneath the conclusion of an inference, denotes an `Undercut` whose source is the element on its line and whose target is the inference. Its children are mapped as in a relation tree.
+**Undercuts of inferences.** Each incoming undercut indented beneath an inference, or beneath the conclusion of an inference, denotes an `Undercut` whose source is the element on its line and whose target is the inference. Its children are mapped as in a relation tree.
 
 The argument's `inferences` are the inferences of the reconstruction. The main conclusion is not stored: it is derived as the argument's single final conclusion (see the [inferential layer](#inferential-layer)). In a reconstruction without PCS statement references, this is the last statement.
 
