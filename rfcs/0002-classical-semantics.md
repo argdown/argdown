@@ -9,7 +9,10 @@
 | **Created** | 2026-12-01 |
 | **Related** | RFC 0001 (Argdown language definition) |
 
-The Argdown model (RFC 0001) gives logical relations an intended reading, but no semantics: nothing in it says which combinations of true and false statements a model allows. Classical semantics supplies this. Every statement is read as a propositional atom, every logical relation and every inference as a constraint on truth values. On that basis, this document defines when a debate is consistent, which statements entail or exclude each other, and a stronger, classical form of anchoring. It also adds *positions*: the statements a proponent accepts and rejects, and whether they cohere with the debate.
+> [!IMPORTANT]
+> This document is an optional extension, not part of the definition of Argdown. RFC 0001 deliberately leaves the semantics open, nothing in it depends on this document, and other semantics, such as a defeasible or paraconsistent one, could extend it in the same way.
+
+The Argdown model (RFC 0001) gives logical relations an intended reading, but no semantics: nothing in it says which combinations of true and false statements a model allows. Classical semantics supplies one. Every statement is read as a propositional atom, every logical relation and every inference as a constraint on truth values. On that basis, this document defines when a debate is consistent, which statements entail or exclude each other, and a stronger, classical form of anchoring. It also adds *positions*: the statements a proponent accepts and rejects, and whether they cohere with the debate.
 
 Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. Classical semantics thus assumes that every inference in the model is valid.
 
