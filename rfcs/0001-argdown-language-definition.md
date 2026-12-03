@@ -9,19 +9,6 @@
 | **Created** | 2026-12-01 |
 | **Related** | RFC 0002 (data model), RFC 0003 (validation), RFC 0004 (dialectical grounding), RFC 0005 (classical semantics), RFC 0007 (syntax), RFC 0008 (parser architecture); planned: RFC 0006 (RDF/SHACL encoding) |
 
-<!--
-TODO: Don't we need additional logical relation symbols (syntax, mapped to semantic logical relations), like:
-
-- `[A] -- [B]`, `[A] -- [B] -- [C] -- [A]` for exclusive relations
-  ```
-  [A]
-    -- [B]
-      -- [C]
-        -- [A]
-  ```
-- `[A] == [B]` for equivalent statements
--->
-
 ## Contents
 
 - [Summary](#summary)
@@ -110,7 +97,7 @@ Relation        ::= RelSymbol S Element Data? NEWLINE Children?
 RelSymbol       ::= Incoming | Outgoing | Symmetric
 Incoming        ::= '<+' | '<-' | '<_' | '+' | '-' | '_'   /* child → parent */
 Outgoing        ::= '+>' | '->' | '_>'                     /* parent → child */
-Symmetric       ::= '><'                                   /* contradiction */
+Symmetric       ::= '><' | '=='                            /* contradiction, equivalence */
 
 Element         ::= StatementDef | StatementRef
                   | ArgumentDef  | ArgumentRef
@@ -122,7 +109,7 @@ ArgumentRef     ::= '<' Title '>'
 AnonStatement   ::= Inline          /* untitled statement */
 ```
 
-The bare symbols `+`, `-` and `_` are shorthand for `<+`, `<-` and `<_`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [From Syntax to Model](#dialectical-and-logical-relations).
+The bare symbols `+`, `-` and `_` are shorthand for `<+`, `<-` and `<_`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The symmetric symbols `><` and `==` have no direction: they relate parent and child as members of a logical relation. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [From Syntax to Model](#dialectical-and-logical-relations).
 
 An undercut targets an argument or an inference, never a statement. An incoming undercut (`<_` or `_`) beneath a statement, and an outgoing undercut (`_>`) whose child is a statement, are syntax errors (see [Syntactic constraints](#syntactic-constraints)). The one exception is an incoming undercut beneath the conclusion of an inference in a reconstruction, which targets that inference (see [Reconstructions](#reconstructions)).
 
@@ -131,25 +118,28 @@ An undercut targets an argument or an inference, never a statement. An incoming 
 A relation list is a block of relation lines. Each line connects elements that are defined elsewhere, using infix relation symbols. There are two kinds of relation line:
 
 - A **binary line** uses binary symbols. It may be a chain: each symbol relates the two elements next to it.
-- An **n-ary line** uses a single n-ary symbol between all of its elements, and the whole line is one relation. The only n-ary symbol is `|`, for exhaustiveness: at least one of the statements is true.
+- An **n-ary line** uses a single n-ary symbol between all of its elements, and the whole line is one relation. There are two n-ary symbols: `|`, for exhaustiveness (at least one of the statements is true), and `!`, for exclusiveness (at most one of the statements is true). Note that `|` and `!` look alike but say very different things.
 
 ```ebnf
 RelationList    ::= RelationLine+
 RelationLine    ::= BinaryLine | NaryLine
 BinaryLine      ::= ElementRef (S BinarySymbol S ElementRef)+ NEWLINE
 NaryLine        ::= StatementRef (S '|' S StatementRef)+ NEWLINE
+                  | StatementRef (S '!' S StatementRef)+ NEWLINE
 ElementRef      ::= StatementRef | ArgumentRef
-BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><'
+BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><' | '=='
 ```
 
 ```argdown
 [T1] >< [T2]
-[T3] -> [T4]
+[T3] == [T4]
+[T5] -> [T6]
 [Thesis] <- [Objection] <- [Reply]
 [Rain] | [Snow] | [Dry]
+[Rain] ! [Snow] ! [Dry]
 ```
 
-The third line is a chain; the last line is an n-ary line (see [From Syntax to Model](#dialectical-and-logical-relations) for the relations they yield). Since the grammar separates the two kinds of line, `|` cannot be mixed with binary symbols: `[A] | [B] -> [C]` is not a relation line. Relation lines carry no data: a `{…}` element is not allowed in them.
+The fourth line is a chain; the last two lines are n-ary lines (see [From Syntax to Model](#dialectical-and-logical-relations) for the relations they yield). Since the grammar separates the two kinds of line, n-ary symbols cannot be mixed with binary symbols or with each other: neither `[A] | [B] -> [C]` nor `[A] | [B] ! [C]` is a relation line. The n-ary symbols occur only in relation lines, never in relation trees. Relation lines carry no data: a `{…}` element is not allowed in them.
 
 The rules for relation lines are:
 
@@ -247,7 +237,7 @@ The following constraints are part of the syntax, on top of the grammar. They co
 |---|---|---|
 | **PCS labels are unique.** No two statements in the same reconstruction have the same PCS label. | error | — |
 | **Undercuts do not target statements.** No undercut has a statement as its target: no incoming undercut (`<_` or `_`) is indented beneath a statement, whether a relation-tree element or a PCS statement that is not the conclusion of an inference, no outgoing undercut (`_>`) has a statement as its child, and no undercut in a relation line has a statement reference as its target. | error | — |
-| **Contradictions relate statements.** Both sides of `><`, in a relation tree or a relation line, are statements. | error | — |
+| **Logical relations relate statements.** Both sides of `><` and `==`, in a relation tree or a relation line, are statements. | error | — |
 | **N-ary members are distinct.** No statement title occurs more than once in an n-ary line. | error | — |
 | **PCS statement references point backwards.** Every PCS statement reference `@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
 | **Arguments are defined once.** No argument title has more than one `ArgumentDef`. | warning, for each later definition | The first definition determines the gist; later gists are ignored. |
@@ -801,15 +791,17 @@ Each binary symbol yields one relation between two elements. In a relation tree,
 | `<_`, `_` | `Undercut` | child → parent; beneath an inference line or a conclusion: child → inference | `y` → `x` |
 | `_>` | `Undercut` | parent → child | `x` → `y` |
 | `><` | `Contradictory` | members: parent, child | members: `x`, `y` |
+| `==` | `Equivalent` | members: parent, child | members: `x`, `y` |
 | `\|` | `Exhaustive` | — | members: all elements of the line |
+| `!` | `Exclusive` | — | members: all elements of the line |
 
 An arrow *a* → *b* is a relation with source *a* and target *b*. So `[A] +> [B]` and `[B] <+ [A]` both denote a support from A to B.
 
 Each occurrence of a binary symbol, and each n-ary line, yields a new relation entity, so writing the same relation twice yields two relations.
 
-**N-ary lines.** An n-ary line yields a single relation whose members are all statements of the line. `[Rain] | [Snow] | [Dry]` yields one `Exhaustive` relation with three members.
+**N-ary lines.** An n-ary line yields a single relation whose members are all statements of the line. `[Rain] | [Snow] | [Dry]` yields one `Exhaustive` relation with three members, and `[Rain] ! [Snow] ! [Dry]` one `Exclusive` relation with three members. Two contrary statements are written as an exclusive line with two members: `[A] ! [B]`.
 
-**Chains.** A binary line with *n* symbols yields *n* relations, each determined by its symbol and its two neighbours alone. `[Thesis] <- [Objection] <- [Reply]` yields two attacks: the objection attacks the thesis, and the reply attacks the objection. Nothing follows about elements that are not adjacent: `[A] -> [B] -> [C]` says nothing about how A relates to C.
+**Chains.** A binary line with *n* symbols yields *n* relations, each determined by its symbol and its two neighbours alone. `[Thesis] <- [Objection] <- [Reply]` yields two attacks: the objection attacks the thesis, and the reply attacks the objection. Nothing follows about elements that are not adjacent: `[A] -> [B] -> [C]` says nothing about how A relates to C. Likewise, `[A] == [B] == [C]` yields two `Equivalent` relations, A–B and B–C, and no relation between A and C; that A and C are equivalent is derived in the model (see `equivalence` in the [logical layer](#logical-layer)), not asserted.
 
 ### Arguments and inferences
 
