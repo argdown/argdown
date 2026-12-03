@@ -4836,6 +4836,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@playwright/test@npm:^1.65.2":
+  version: 1.65.2
+  resolution: "@playwright/test@npm:1.65.2"
+  dependencies:
+    playwright: "npm:1.65.2"
+  bin:
+    playwright: cli.js
+  checksum: 10c0/2f81480327d251b20bc25c5cf2893cc7811f8247fbfde1c72ab5c4ae8ac18a206131c125563ca84dbd6eb363f11ea6cf0e199740d62b776ceee66f2c93c01676
+  languageName: node
+  linkType: hard
+
 "@rolldown/binding-android-arm-eabi@npm:1.3.4":
   version: 1.3.4
   resolution: "@rolldown/binding-android-arm-eabi@npm:1.3.4"
@@ -8430,6 +8441,7 @@ __metadata:
     "@argdown/markdown-it-plugin": "workspace:^"
     "@argdown/web-components": "workspace:^"
     "@esbuild-plugins/node-globals-polyfill": "npm:^0.2.3"
+    "@playwright/test": "npm:^1.65.2"
     "@types/blob-stream": "npm:^0.1.33"
     "@types/d3": "npm:7.4.3"
     "@types/dagre-d3": "npm:0.6.6"
@@ -8459,7 +8471,6 @@ __metadata:
     npm-run-all: "npm:^4.1.5"
     path-browserify: "npm:^1.0.1"
     pdfkit: "npm:^0.18.0"
-    playwright: "npm:^1.65.2"
     process: "git+https://github.com/argdown/node-process"
     rimraf: "npm:^6.1.4"
     stream-browserify: "npm:^3.0.0"
@@ -17986,7 +17997,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"playwright@npm:^1.61.0, playwright@npm:^1.65.2":
+"playwright@npm:1.65.2, playwright@npm:^1.61.0":
   version: 1.65.2
   resolution: "playwright@npm:1.65.2"
   dependencies:
