@@ -9,20 +9,15 @@
 | **Created** | 2026-12-01 |
 | **Related** | RFC 0001 (Argdown language definition) |
 
-<!-- 
-Design this as a classic extension of argdown core semantics AND syntax!
-
--->
-
-The Argdown model (RFC 0001) gives logical relations an intended reading, but no semantics: nothing in it says which combinations of true and false statements a model allows. Classical semantics supplies this. Every statement is read as a propositional atom, every logical relation and every inference as a constraint on truth values. On that basis, this document defines when a debate is consistent, which statements entail or exclude each other, and a stronger, classical form of dialectical grounding.
+The Argdown model (RFC 0001) gives logical relations an intended reading, but no semantics: nothing in it says which combinations of true and false statements a model allows. Classical semantics supplies this. Every statement is read as a propositional atom, every logical relation and every inference as a constraint on truth values. On that basis, this document defines when a debate is consistent, which statements entail or exclude each other, and a stronger, classical form of anchoring. It also adds *positions*: the statements a proponent accepts and rejects, and whether they cohere with the debate.
 
 Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. Classical semantics thus assumes that every inference in the model is valid.
 
-Like grounding, everything defined here is derived and never stored. The Alloy blocks of this document extend the Alloy module of RFC 0001, and use its names without further notice.
+Positions are entities and are stored with the model. Everything else defined here is, like anchoring, derived and never stored. The Alloy blocks of this document extend the Alloy module of RFC 0001 and use its names; [Checking the specification](#checking-the-specification) explains how to run them together.
 
 ## Valuations
 
-A *valuation* assigns a truth value to every statement. In Alloy, a valuation is an auxiliary atom that lists the statements it makes true. Valuations are not entities of a model; they only serve to state the semantics.
+A *valuation* assigns a truth value to every statement. Valuations are not entities: they do not extend `Entity`, carry no metadata and are never stored. They serve only to state the semantics. An instance of the extended Alloy module is therefore a model together with some valuations; only its entities belong to the model. The same holds for the theories below.
 
 ```alloy
 -- A valuation makes some statements true and all others false.
@@ -65,8 +60,6 @@ Two sets of constraints are used:
 - The **logical theory** *T_L* consists of all logical relations of the model.
 - The **debate theory** *T_D* consists of all logical relations and all inferences.
 
-In Alloy, the two theories are atoms, so that the definitions below can take a theory as a parameter.
-
 ```alloy
 -- The two theories of a model.
 abstract sig Theory {}
@@ -86,38 +79,21 @@ pred satisfies[v: Valuation, t: Theory] {
 
 A theory *T* is **consistent** if some valuation satisfies it. *T* **entails** a formula φ, written *T* ⊨ φ, if every valuation that satisfies *T* also satisfies φ. A debate is consistent if its debate theory is.
 
-Both notions quantify over all valuations. In Alloy, a quantifier over `Valuation` ranges only over the valuations of an instance, so the Alloy definitions below are correct only in instances that contain every valuation. The predicate `allValuations` states this condition. It needs no quantification over sets: if there is one valuation, and flipping the truth value of any single statement in any valuation yields another valuation, then every assignment of truth values is a valuation.
-
 ```alloy
--- Valuations cover all truth assignments: there is one, and flipping
--- any single statement in any valuation yields another valuation.
-pred allValuations {
-  some Valuation
-  all v: Valuation, s: Statement | some w: Valuation |
-    w.trueStatements = v.trueStatements - s + (s - v.trueStatements)
-}
-
 -- t is consistent: some valuation satisfies it.
 pred consistent[t: Theory] {
   some v: Valuation | satisfies[v, t]
 }
 ```
 
-`allValuations` is a predicate, not a fact. As a fact, it would force every instance to contain 2^*n* valuations for *n* statements, and so restrict every other command to very small models. Commands that rely on classical semantics assume it explicitly (see [Exploring classical semantics](#exploring-classical-semantics)).
-
 ## Relations between statements
 
-Relative to a consistent theory *T*, two statements *s1* and *s2* stand in a relation if *T* entails the corresponding formula:
+A theory constrains which truth values two statements can take together. For example, if the debate contains the inference from *A* to *B*, no valuation that satisfies *T_D* makes *A* true and *B* false, even if no logical relation links *A* and *B*. Classical anchoring, defined below, needs two such relations. Under a theory *T*,
 
-| Relation | *T* entails |
-|---|---|
-| *s1* **implies** *s2* | *s1* → *s2* |
-| *s1* and *s2* are **contrary** | ¬(*s1* ∧ *s2*) |
-| *s1* and *s2* are **subcontrary** | *s1* ∨ *s2* |
-| *s1* and *s2* are **equivalent** | *s1* ↔ *s2* (mutual implication) |
-| *s1* and *s2* are **contradictory** | *s1* ↔ ¬*s2* (contrary and subcontrary) |
+- *s1* **implies** *s2* if every valuation that satisfies *T* and makes *s1* true also makes *s2* true (*T* ⊨ *s1* → *s2*),
+- *s1* and *s2* are **contrary** if no valuation that satisfies *T* makes both true (*T* ⊨ ¬(*s1* ∧ *s2*)).
 
-If *T* entails none of these formulas, *s1* and *s2* are *independent* under *T*. The first three relations are basic; the last two are combinations of them.
+Other relations, such as equivalence (implication in both directions), can be defined in the same way, but nothing here uses them. All of these relations are informative only if *T* is consistent. If no valuation satisfies *T*, any two statements trivially imply each other and are contrary.
 
 ```alloy
 -- Relative to t, s1 implies s2: every valuation that satisfies t and
@@ -133,101 +109,127 @@ pred classicallyContrary[t: Theory, s1, s2: Statement] {
   all v: Valuation | satisfies[v, t] implies
     not (s1 + s2 in v.trueStatements)
 }
-
--- Relative to t, s1 and s2 are subcontrary: every valuation that
--- satisfies t makes at least one of them true.
-pred classicallySubcontrary[t: Theory, s1, s2: Statement] {
-  all v: Valuation | satisfies[v, t] implies
-    some (s1 + s2) & v.trueStatements
-}
 ```
 
-These relations generalise those of dialectical grounding: whenever two statements are equivalent, or conflict, in the sense of grounding, they are equivalent, or contrary, under *T_L*, and hence under *T_D*. The converse does not hold. For example, under *T_L* two `contradictory` relations in a row make their outer members equivalent, and `exclusive`(*A*, *B*) together with `exhaustive`(*B*, *C*) makes *A* imply *C*; grounding derives neither.
+## Classical anchoring
 
-## Classical grounding
+Classical anchoring is the anchoring of RFC 0001 with logical facts read classically. It keeps what nodes give and assume, and changes only the facts a relation can be anchored in. Relative to a theory *T*, where *n1* gives *c* and *n2* assumes *p*,
 
-Classical grounding is the grounding of RFC 0001 with entailment read classically. It keeps what nodes give and assume, and changes only the condition on witnesses. Relative to a theory *T*, a pair of statements *c*, *p*, where *n1* gives *c* and *n2* assumes *p*, is
+- a support from *n1* to *n2* is anchored in the fact that *c* implies *p* under *T*,
+- an attack from *n1* to *n2* is anchored in the fact that *c* and *p* are contrary under *T*.
 
-- a witness for a support from *n1* to *n2* if *c* implies *p* under *T*,
-- a witness for an attack from *n1* to *n2* if *c* and *p* are contrary under *T*.
-
-The direction matters for supports: what the source gives must imply what the target assumes, not the other way round. As before, a support or attack between two distinct nodes is grounded if it has a witness, and reconciliation, with its four statuses, applies unchanged.
+The direction matters for supports: what the source gives must imply what the target assumes, not the other way round. As in RFC 0001, a support or attack between two distinct nodes is anchored if it is anchored in some such fact, and reconciliation, with its four statuses, applies unchanged.
 
 ```alloy
--- The classical witnesses of a support from n1 to n2, relative to t.
-fun classicalSupportWitnesses[t: Theory, n1, n2: Node]: Statement -> Statement {
+-- The classical facts a support from n1 to n2 is anchored in, relative
+-- to t, as pairs c -> p: n1 gives c, n2 assumes p, and c implies p.
+fun classicalSupportAnchoredIn[t: Theory, n1, n2: Node]: Statement -> Statement {
   { c: n1.gives, p: n2.assumes | classicallyImplies[t, c, p] }
 }
 
--- The classical witnesses of an attack from n1 to n2, relative to t.
-fun classicalAttackWitnesses[t: Theory, n1, n2: Node]: Statement -> Statement {
+-- The classical facts an attack from n1 to n2 is anchored in, relative
+-- to t, as pairs c -> p: n1 gives c, n2 assumes p, and c and p are contrary.
+fun classicalAttackAnchoredIn[t: Theory, n1, n2: Node]: Statement -> Statement {
   { c: n1.gives, p: n2.assumes | classicallyContrary[t, c, p] }
 }
 
--- n1 -> n2 is in classicallyGroundedSupports[t] iff a support from n1 to n2
--- is classically grounded relative to t.
-fun classicallyGroundedSupports[t: Theory]: Node -> Node {
-  { n1, n2: Node | n1 != n2 and some classicalSupportWitnesses[t, n1, n2] }
+-- n1 -> n2 is in classicallyAnchoredSupports[t] iff a support from n1
+-- to n2 is classically anchored relative to t.
+fun classicallyAnchoredSupports[t: Theory]: Node -> Node {
+  { n1, n2: Node | n1 != n2 and some classicalSupportAnchoredIn[t, n1, n2] }
 }
 
--- n1 -> n2 is in classicallyGroundedAttacks[t] iff an attack from n1 to n2
--- is classically grounded relative to t.
-fun classicallyGroundedAttacks[t: Theory]: Node -> Node {
-  { n1, n2: Node | n1 != n2 and some classicalAttackWitnesses[t, n1, n2] }
+-- n1 -> n2 is in classicallyAnchoredAttacks[t] iff an attack from n1
+-- to n2 is classically anchored relative to t.
+fun classicallyAnchoredAttacks[t: Theory]: Node -> Node {
+  { n1, n2: Node | n1 != n2 and some classicalAttackAnchoredIn[t, n1, n2] }
 }
 ```
 
-Classical grounding is normally taken relative to the debate theory, which assumes that all inferences are valid. Relative to the logical theory, it does not depend on that assumption. Relative to *T_D*, three consequences follow:
+Classical anchoring is normally taken relative to the debate theory, which assumes that all inferences are valid. Relative to the logical theory, it does not depend on that assumption. Relative to *T_D*, two consequences follow:
 
-- **Classical grounding extends grounding.** Every relation that is grounded is also classically grounded, because equivalence and conflict are classically sound.
-- **Grounding is relative to the whole debate.** A relation can be grounded through the inferences of any argument. In particular, an argument's own inferences ground supports between its steps: if one of its inferences has the single premise *A* and the conclusion *B*, a support from *A* to *B* is classically grounded, and implicit unless asserted.
-- **Rebuttals can ground attacks on arguments.** If an argument derives its main conclusion *C* from a single premise *p*, possibly in several steps, then ¬*C* and *p* are contrary under *T_D*. An attack from a node that gives ¬*C* is then grounded against the argument itself, through *p*. With several premises, this holds only if *T_D* entails the other premises; conflict with premises jointly is not covered.
+- **Classical anchoring extends anchoring.** Every relation that is anchored is also classically anchored, because the equivalence and conflict of RFC 0001 are classically sound: equivalent statements imply each other, and conflicting statements are contrary.
+- **Anchoring is relative to the whole debate.** A relation can be anchored through the inferences of any argument. In particular, an argument's own inferences anchor supports between its steps: if one of its inferences has the single premise *A* and the conclusion *B*, a support from *A* to *B* is classically anchored, and implicit unless asserted.
 
-Classical grounding is informative only if the theory is consistent. An inconsistent theory entails every formula, so every support and every attack would be grounded. Relative to an inconsistent theory, classical grounding is therefore not used, and the diagnostic `inconsistentLogicalTheory` or `inconsistentDebateTheory` is reported instead.
+Classical anchoring is informative only if the theory is consistent. An inconsistent theory entails every formula, so every support and every attack would be anchored. Relative to an inconsistent theory, classical anchoring is therefore not used, and the diagnostic `inconsistentLogicalTheory` or `inconsistentDebateTheory` is reported instead.
 
-## Exploring classical semantics
+## Positions
 
-The first two checks confirm that grounding is sound with respect to classical semantics. They do not need `allValuations`: a counterexample would be a single valuation that satisfies *T_L* but violates a derived equivalence or conflict.
+A *position* is the stance of a proponent towards some statements of the debate: the statements it accepts and those it rejects. A position is partial. It need not take a stand on every statement, and it does not accept or reject a statement it is silent about. Unlike valuations, positions are entities: they are given, not derived, have a label, typically the name of the proponent, and may carry metadata.
 
 ```alloy
--- Equivalence, as derived for grounding, is classically sound.
-check equivalenceIsSound {
-  all v: Valuation | satisfies[v, LogicalTheory] implies
-    all s1, s2: Statement | s1 -> s2 in equivalence implies
-      (s1 in v.trueStatements iff s2 in v.trueStatements)
-} for 5 but 20 Entity
+-- A position accepts some statements and rejects others.
+sig Position extends Entity {
+  label:    one Label,       -- display name, possibly empty, not necessarily unique
+  accepted: set Statement,
+  rejected: set Statement
+}
 
--- Conflict, as derived for grounding, is classically sound.
-check conflictIsSound {
-  all v: Valuation | satisfies[v, LogicalTheory] implies
-    no s1, s2: Statement |
-      s1 -> s2 in conflicts and s1 + s2 in v.trueStatements
-} for 5 but 20 Entity
+-- No position both accepts and rejects a statement.
+fact positionsAreUnambiguous {
+  all q: Position | no q.accepted & q.rejected
+}
 ```
 
-The remaining commands use classical entailment and therefore assume `allValuations`. They limit the model to three statements, for which eight valuations suffice.
+A valuation *extends* a position if it makes every accepted statement true and every rejected statement false. Relative to a theory *T*, a position is
+
+- **coherent** if some valuation that satisfies *T* extends it,
+- **closed** if it accepts every statement that all these valuations make true, and rejects every statement they all make false,
+- **complete** if it accepts or rejects every statement.
+
+A coherent position is one a proponent can hold without contradicting the debate; a closed one makes explicit everything it commits its proponent to. Two positions are **compatible** under *T* if a single valuation that satisfies *T* extends both, so that their proponents can come to agree without giving anything up.
 
 ```alloy
--- Classical grounding extends grounding.
-check classicalGroundingExtendsGrounding {
-  allValuations implies {
-    groundedSupports in classicallyGroundedSupports[DebateTheory]
-    groundedAttacks  in classicallyGroundedAttacks[DebateTheory]
+-- v extends q: v makes q's accepted statements true and its rejected
+-- statements false.
+pred extendsPosition[v: Valuation, q: Position] {
+  q.accepted in v.trueStatements
+  no q.rejected & v.trueStatements
+}
+
+-- Relative to t, q is coherent: some valuation that satisfies t extends q.
+pred coherent[t: Theory, q: Position] {
+  some v: Valuation | satisfies[v, t] and extendsPosition[v, q]
+}
+
+-- Relative to t, q is closed: q accepts (rejects) every statement that
+-- all valuations satisfying t and extending q make true (false).
+pred closed[t: Theory, q: Position] {
+  all s: Statement {
+    (all v: Valuation | satisfies[v, t] and extendsPosition[v, q]
+       implies s in v.trueStatements) implies s in q.accepted
+    (all v: Valuation | satisfies[v, t] and extendsPosition[v, q]
+       implies s not in v.trueStatements) implies s in q.rejected
   }
-} for 3 but 3 Statement, 8 Valuation, 12 Entity
+}
 
--- A consistent debate with a support that is classically grounded,
--- but not grounded.
-run classicalOnlySupport {
-  allValuations
-  consistent[DebateTheory]
-  some (classicallyGroundedSupports[DebateTheory] - groundedSupports)
-} for 3 but 3 Statement, 8 Valuation, 12 Entity
+-- q takes a stand on every statement.
+pred complete[q: Position] {
+  q.accepted + q.rejected = Statement
+}
+
+-- Relative to t, q1 and q2 are compatible: some valuation that
+-- satisfies t extends both.
+pred compatible[t: Theory, q1, q2: Position] {
+  some v: Valuation | satisfies[v, t] and extendsPosition[v, q1]
+    and extendsPosition[v, q2]
+}
 ```
+
+An incoherent position is closed in a trivial sense, since no valuation extends it. Closure is therefore informative only for coherent positions. Relative to an inconsistent theory, every position is incoherent.
+
+Where positions come from is left open (see [Unresolved questions](#unresolved-questions)).
 
 ## Diagnostics
 
-These diagnostics follow the conventions of RFC 0001. Like the notions they rely on, they are correct only in instances that contain every valuation (`allValuations`).
+These diagnostics follow the conventions of RFC 0001.
+
+| Check | Severity | Flags |
+|---|---|---|
+| `inconsistentLogicalTheory` | WARNING | the logical theory is inconsistent |
+| `inconsistentDebateTheory` | WARNING | the debate theory is inconsistent |
+| `inconsistentPremises` | WARNING | an argument whose premises are jointly inconsistent with the logical theory |
+| `incoherentPosition` | WARNING | a position that is incoherent relative to the debate theory |
 
 ```alloy
 -- WARNING. The logical theory is inconsistent.
@@ -247,14 +249,116 @@ pred inconsistentPremises[a: Argument] {
   no v: Valuation |
     satisfies[v, LogicalTheory] and premisesOf[a] in v.trueStatements
 }
+
+-- WARNING. The position is incoherent relative to the debate theory.
+pred incoherentPosition[q: Position] {
+  not coherent[DebateTheory, q]
+}
 ```
 
-If *T_L* is inconsistent, so is *T_D*, and every reconstructed argument has inconsistent premises; a tool MAY then report only `inconsistentLogicalTheory`.
+If *T_L* is inconsistent, so is *T_D*, every reconstructed argument has inconsistent premises and every position is incoherent; a tool MAY then report only `inconsistentLogicalTheory`. Likewise, if *T_D* is inconsistent, a tool MAY report only `inconsistentDebateTheory` instead of `incoherentPosition`.
 
 Several diagnostics of RFC 0001 detect special cases of these checks without SAT solving: `equivalentAndContradictory` and `selfConflictingStatement` (an inconsistent or restrictive logical theory), and `conflictingPremises` and `premiseConflictsWithConclusion` (inconsistent premises).
+
+## Checking the specification
+
+### Running the Alloy module
+
+The Alloy blocks of RFC 0001, followed by those of this document, form one Alloy module. To check it, extract the blocks into a single file from the repository root:
+
+```sh
+awk '/^```alloy$/ { f = 1; next } /^```$/ { f = 0 } f' \
+  rfcs/0001-argdown-language-definition.md \
+  rfcs/0002-classical-semantics.md > argdown-classical.als
+```
+
+The order of the files matters only for readability; Alloy resolves names regardless of order. Open `argdown-classical.als` in the [Alloy Analyzer](https://alloytools.org) 6 and choose *Execute → Execute All*, or run all commands from the command line:
+
+```sh
+java -jar org.alloytools.alloy.dist.jar exec argdown-classical.als
+```
+
+The expected outcome is: every `check` finds no counterexample, and every `run` finds an instance. This covers the commands of RFC 0001 as well.
+
+### Complete valuations
+
+Entailment quantifies over all valuations, but an Alloy instance contains only some of them. The definitions above are therefore correct only in instances that contain every valuation. The following predicate states this: if there is one valuation, and flipping any single statement in any valuation yields another valuation, then every assignment of truth values is a valuation.
+
+```alloy
+-- Valuations cover all truth assignments.
+pred allValuations {
+  some Valuation
+  all v: Valuation, s: Statement | some w: Valuation |
+    w.trueStatements = v.trueStatements - s + (s - v.trueStatements)
+}
+```
+
+It is not a fact, because it would force 2^*n* valuations for *n* statements on every command. Commands that use entailment, consistency or the diagnostics assume it explicitly.
+
+### Exploring classical semantics
+
+The first two checks confirm that the equivalence and conflict of RFC 0001 are classically sound. They do not need `allValuations`: a counterexample would be a single valuation that satisfies *T_L* but violates a derived equivalence or conflict.
+
+```alloy
+-- Equivalence, as derived in RFC 0001, is classically sound.
+check equivalenceIsSound {
+  all v: Valuation | satisfies[v, LogicalTheory] implies
+    all s1, s2: Statement | s1 -> s2 in equivalence implies
+      (s1 in v.trueStatements iff s2 in v.trueStatements)
+} for 5 but 20 Entity
+
+-- Conflict, as derived in RFC 0001, is classically sound.
+check conflictIsSound {
+  all v: Valuation | satisfies[v, LogicalTheory] implies
+    no s1, s2: Statement |
+      s1 -> s2 in conflicts and s1 + s2 in v.trueStatements
+} for 5 but 20 Entity
+```
+
+The remaining commands assume `allValuations` and limit the model to three statements, for which eight valuations suffice.
+
+```alloy
+-- Classical anchoring extends anchoring.
+check classicalAnchoringExtendsAnchoring {
+  allValuations implies {
+    anchoredSupports in classicallyAnchoredSupports[DebateTheory]
+    anchoredAttacks  in classicallyAnchoredAttacks[DebateTheory]
+  }
+} for 3 but 3 Statement, 8 Valuation, 12 Entity
+
+-- A consistent debate with a support that is classically anchored,
+-- but not anchored.
+run classicalOnlySupport {
+  allValuations
+  consistent[DebateTheory]
+  some (classicallyAnchoredSupports[DebateTheory] - anchoredSupports)
+} for 3 but 3 Statement, 8 Valuation, 12 Entity
+
+-- A position that is coherent with the logical theory, but becomes
+-- incoherent once the inferences are taken into account.
+run incoherentThroughInferences {
+  allValuations
+  consistent[DebateTheory]
+  some q: Position |
+    coherent[LogicalTheory, q] and not coherent[DebateTheory, q]
+} for 3 but 3 Statement, 8 Valuation, 12 Entity
+
+-- A complete, coherent position is extended by exactly one valuation
+-- that satisfies the debate theory.
+check completeCoherentPositionsAreValuations {
+  allValuations implies all q: Position |
+    complete[q] and coherent[DebateTheory, q] implies
+      one v: Valuation | satisfies[v, DebateTheory] and extendsPosition[v, q]
+} for 3 but 3 Statement, 8 Valuation, 12 Entity
+```
 
 ## Limitations
 
 - **Defeasible inferences** are not covered. Every inference is read as valid.
 - **Reasoning under inconsistency** is not covered. Once a theory is inconsistent, it entails everything; maximal consistent subsets or a paraconsistent semantics could be added later.
-- **Linked grounding**, where a statement grounds a relation only together with other statements, is not covered.
+- **Linked anchoring**, where a statement anchors a relation only together with other statements, is not covered.
+
+## Unresolved questions
+
+- **Source of positions.** It is open whether positions are written in Argdown documents at all, or loaded separately, for example from survey data, annotations or model outputs, and added to a model built from a document. If they are written in documents, they need a notation, such as a block that names a proponent and lists the statements it accepts and rejects.
+- **Positions on arguments.** A proponent may accept or reject an argument as a whole, or one of its inferences. Positions here range over statements only.

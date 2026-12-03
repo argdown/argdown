@@ -479,7 +479,7 @@ The model stores only what has been asserted, never what follows from it. Everyt
 
 Constraints that already follow from the signatures are listed at the start of each Constraints part. Warnings and infos about well-formed models are specified separately, in [Diagnostics](#diagnostics).
 
-The *entities* of a model are its debate, nodes, inferences, logical relations, dialectical relations and subdebates. Every entity has its own identity and may carry arbitrary metadata. Labels, Markdown strings, tags and metadata properties are *values*: they have no identity of their own and carry no metadata.
+The *entities* of a model are its debate, nodes, inferences, logical relations, dialectical relations and subdebates. Every entity has its own identity and may carry arbitrary metadata. Labels, Markdown strings, tags and metadata properties are *values*: they have no identity of their own and carry no metadata. Extensions of the model MAY add further entities, such as the positions of classical semantics (RFC 0002).
 
 Values are opaque here. They are atoms, and only whether they are present matters. The one exception is the empty label, which is a distinguished atom.
 
@@ -489,7 +489,7 @@ Values are opaque here. They are atoms, and only whether they are present matter
 
 Every entity extends `Entity`, which gives it its metadata. A metadata property is an opaque value, for example a key-value pair from a YAML data block.
 
-A model holds exactly one debate. Since an Alloy instance is one model, the debate needs no fields of its own: everything in the instance belongs to it. A collection of several debates is a collection of several models.
+A model holds exactly one debate. Since an Alloy instance is one model, the debate needs no fields of its own: every entity in the instance belongs to it. Extensions MAY add auxiliary signatures that do not extend `Entity`, such as the valuations of classical semantics (RFC 0002); their atoms are not part of the model. A collection of several debates is a collection of several models.
 
 ```alloy
 -- Everything that has identity in a model. Every entity may carry
