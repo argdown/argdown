@@ -14,6 +14,7 @@ import {
   IArgdownResponse
 } from "@argdown/core";
 import sharp from "sharp";
+import type { JpegOptions, PngOptions, WebpOptions } from "sharp";
 import defaultsDeep from "lodash.defaultsdeep";
 
 export interface IImageExportPluginSettings {
@@ -133,7 +134,7 @@ export class ImageExportPlugin implements IAsyncArgdownPlugin {
 
       // Generate output based on format with high-quality settings
       if (settings.format === "png") {
-        const pngOptions: sharp.PngOptions = {
+        const pngOptions: PngOptions = {
           quality: Math.max(settings.quality || 90, 90), // Ensure minimum quality for text
           compressionLevel: settings.compressionLevel || 6,
           progressive: settings.progressive || false,
@@ -142,7 +143,7 @@ export class ImageExportPlugin implements IAsyncArgdownPlugin {
 
         response.png = await sharpInstance.png(pngOptions).toBuffer();
       } else if (settings.format === "jpg") {
-        const jpegOptions: sharp.JpegOptions = {
+        const jpegOptions: JpegOptions = {
           quality: Math.max(settings.quality || 90, 85), // Ensure minimum quality for text
           progressive: settings.progressive || false,
           mozjpeg: settings.mozjpeg || false,
@@ -151,7 +152,7 @@ export class ImageExportPlugin implements IAsyncArgdownPlugin {
 
         response.jpg = await sharpInstance.jpeg(jpegOptions).toBuffer();
       } else if (settings.format === "webp") {
-        const webpOptions: sharp.WebpOptions = {
+        const webpOptions: WebpOptions = {
           quality: Math.max(settings.quality || 90, 85), // Ensure minimum quality for text
           lossless: settings.lossless || false,
           effort: settings.effort || 6
