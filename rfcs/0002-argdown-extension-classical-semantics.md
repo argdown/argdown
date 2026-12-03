@@ -272,7 +272,7 @@ The Alloy blocks of RFC 0001, followed by those of this document, form one Alloy
 ```sh
 awk '/^```alloy$/ { f = 1; next } /^```$/ { f = 0 } f' \
   rfcs/0001-argdown-language-definition.md \
-  rfcs/0002-classical-semantics.md > argdown-classical.als
+  rfcs/0002-argdown-extension-classical-semantics.md > argdown-classical.als
 ```
 
 The order of the files matters only for readability; Alloy resolves names regardless of order. Open `argdown-classical.als` in the [Alloy Analyzer](https://alloytools.org) 6 and choose *Execute → Execute All*, or run all commands from the command line:
