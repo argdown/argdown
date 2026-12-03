@@ -56,11 +56,52 @@ The syntax is specified in two layers, following the Python language reference:
 
 Argdown is indentation-sensitive, so it is not context-free over raw characters. Indentation is therefore resolved in the lexical layer: the grammar sees `INDENT` and `DEDENT` tokens, never leading whitespace.
 
+The `argdown` code blocks in this document are illustrative and non-normative. Where an example and a rule disagree, the rule governs.
+
 ### Lexical layer
 
-**Comments.** `//` up to the end of the line and `/* … */` (possibly spanning several lines) are comments. They are removed before any further processing.
+**Comments.** `//` up to the end of the line and `/* … */` (possibly spanning several lines) are comments. They are removed before any further processing. A comment starts only at the start of a physical line or directly after a whitespace character: `//` or `/*` preceded by any other character is plain text. So `https://example.org` and `src/*.ts` contain no comment, while `[T]: text // note` ends in one. A block comment ends at the first `*/`, whatever precedes it.
 
-**Logical lines.** The grammar works on logical lines, not physical ones. A non-blank physical line continues the preceding logical line unless it starts a new element, that is, unless (after its indentation) it begins with a heading marker (`#`), a relation symbol, a labelled PCS statement (such as `(1)` or `(P1)`), an inference line (`--`), a list marker (`*` or `n.`), or the front-matter delimiter (`===`), or unless the whole physical line is a relation line (see [Relation lists](#relation-lists)). The continuation is joined to the preceding line with a single space. A blank line always ends the current logical line.
+To write a literal `//` or `/*` after whitespace, escape its first character: `\//` and `\/*`. The marker is then preceded by a backslash, not by whitespace, so it starts no comment, and the escape is resolved later like any other (see `Escape` in the [inline layer](#inline-layer)), leaving the text `//` or `/*`. This works wherever escapes are recognized, that is, in inline text and in inference specs. In data and front matter, which have no escapes, a `//` or `/*` after whitespace always starts a comment.
+
+**Removing comments.** A `//` comment is removed up to, but not including, the line break that ends it. A block comment is removed from `/*` through `*/`, including any line breaks inside it, so the physical lines it spans are joined: whatever follows the `*/` continues the line on which the comment began.
+
+**Comment-only lines.** A line that is empty or contains only whitespace after comments are removed, but was not blank in the source, is dropped. It is not a blank line, and it does not end the current logical line. Only a line that is blank in the source is a blank line.
+
+**Indentation is measured in the source.** A line's indentation is the whitespace before its first non-whitespace character in the source, before comments are removed, even if that character begins a comment.
+
+```argdown
+[Nuclear]: We should build /* more on
+this later */ more nuclear power plants,
+// TODO: find a source
+since demand for electricity keeps growing.
+  /* objection */ <- [Waste]: Nuclear waste stays dangerous for millennia.
+```
+
+The block comment joins the first two physical lines into one: `[Nuclear]: We should build  more nuclear power plants,`. The third line is a comment-only line and is dropped, so the fourth line continues the statement. The last line is indented by two spaces, measured before its comment is removed, so `[Waste]` attacks `[Nuclear]`.
+
+**Logical lines.** The grammar works on logical lines, not physical ones. A non-blank physical line continues the preceding logical line unless it starts a new element, that is, unless (after its indentation) it begins with one of the following *markers*, or unless the whole physical line is a relation line (see [Relation lists](#relation-lists)):
+
+- a heading marker (`#`, `##`, …) followed by whitespace;
+- a relation symbol followed by whitespace;
+- a PCS label in parentheses, such as `(1)` or `(P1)`, followed by whitespace;
+- two or more dashes (`--`), followed by whitespace or the end of the line;
+- a list marker (`*` or a number followed by `.`) followed by whitespace;
+- the front-matter delimiter `===`, followed by the end of the line.
+
+The continuation is joined to the preceding line with a single space. A blank line always ends the current logical line.
+
+Since a marker must be followed by whitespace, text such as `#ecology`, `*really*`, `**not**` or `_very_` at the start of a physical line is no marker and continues the logical line. Text that does look like a marker, such as `- and so on`, `(2019) found` or `2026. The`, is escaped with a backslash: `\- and so on`, `\(2019) found`, `\2026. The`. A line that begins with a backslash begins with no marker, so it continues the logical line, and the escape is resolved later like any other (see `Escape` in the [inline layer](#inline-layer)), leaving the text `- and so on`.
+
+```argdown
+[Nuclear]: Nuclear power is safe. A study
+\(2019) found few accidents per terawatt hour,
+*far* fewer than for coal
+\- and so on.
+  <- [Waste]: Nuclear waste stays dangerous for millennia.
+```
+
+The first four physical lines form one logical line, the definition of `[Nuclear]`. Without the backslashes, `(2019)` would start a PCS statement and `-` an attack.
 
 **Tokens.** The lexer emits:
 
@@ -69,6 +110,26 @@ Argdown is indentation-sensitive, so it is not context-free over raw characters.
 - `BLANK` for one or more consecutive blank lines, which separate blocks.
 
 Indentation levels are kept on a stack, as in Python. A logical line whose indentation matches no level on the stack is an error.
+
+```argdown
+// Comments are removed before anything else.
+[Nuclear]: We should build more nuclear power plants,
+since demand for electricity keeps growing.
+  <- [Waste]: A relation symbol starts a new logical line,
+  and this physical line continues it.
+    <+ [Storage]: Indented more deeply, so a child of the waste objection.
+  - [Cost]: Back at the first level, so a child of the thesis.
+```
+
+This snippet has four logical lines. The lexer emits `INDENT` before the line of `[Waste]`, `INDENT` before `[Storage]`, and one `DEDENT` before `[Cost]`.
+
+```argdown
+[Nuclear]: We should build more nuclear power plants.
+    <- [Waste]: Indented four spaces.
+  <- [Cost]: Indented two spaces, which matches no level on the stack.
+```
+
+The third line is a lexical error: closing the level of four spaces leads back to level zero, not to two.
 
 ### Syntactic layer
 
@@ -84,6 +145,24 @@ FrontMatter     ::= '===' NEWLINE YamlLine* '===' NEWLINE
 /* Headings: the level is the number of '#'; sections are derived */
 Heading         ::= '#'+ S Inline Data? NEWLINE
 ```
+
+```argdown
+===
+title: Energy policy
+date: 2026-12-01
+===
+
+# Nuclear power {status: draft}
+
+[Nuclear]: We should build more nuclear power plants.
+
+## Safety
+
+[Nuclear]
+  - [Waste]: Nuclear waste stays dangerous for millennia.
+```
+
+This document has front matter and four blocks: two headings and two relation trees. The second heading is not nested in the first in the parse tree; [Sections](#sections) specifies how the headings determine subdebates.
 
 #### Relation trees
 
@@ -110,6 +189,28 @@ AnonStatement   ::= Inline          /* untitled statement */
 ```
 
 The bare symbols `+`, `-` and `_` are shorthand for `<+`, `<-` and `<_`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The symmetric symbols `><` and `==` have no direction: they relate parent and child as members of a logical relation. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [From Syntax to Model](#dialectical-and-logical-relations).
+
+**Definitions and references take precedence.** Every line could be the text of an anonymous statement, so the grammar is ambiguous here. An element, in a relation tree or a PCS statement, that matches `StatementDef`, `StatementRef`, `ArgumentDef` or `ArgumentRef` is that element, not an anonymous statement: `[T]: text` defines a statement, and `[T]` or `<A>` alone is a reference. An element that begins with `[…]` or `<…>` but matches none of these is an anonymous statement:
+
+```argdown
+[Nuclear] is overrated.
+  <- <Climate>
+```
+
+The first line is an anonymous statement with the text "[Nuclear] is overrated.", and `<Climate>` attacks that statement, not `[Nuclear]`. As everywhere in inline content, the bracketed `[Nuclear]` is plain text, not a reference (see the [inline layer](#inline-layer)). An author who meant to define `[Nuclear]` needs the colon: `[Nuclear]: Nuclear power is overrated.`
+
+```argdown
+[Nuclear]: We should build more nuclear power plants.
+  <+ <Climate>: Nuclear power is low-carbon.
+    _ <Lifecycle>: Mining and enrichment emit carbon too.
+  - [Waste]: Nuclear waste stays dangerous for millennia. {source: report}
+    <- [Storage]: Deep geological storage is safe.
+  -> [Coal]: We should keep coal plants running.
+  >< [Phase-out]: We should phase out nuclear power.
+  == [Expand]: Nuclear capacity should grow.
+```
+
+Read line by line: the argument `<Climate>` supports `[Nuclear]`, and `<Lifecycle>` undercuts `<Climate>`; `[Waste]` attacks `[Nuclear]` and `[Storage]` attacks `[Waste]`; `[Nuclear]` attacks `[Coal]` (an outgoing relation); `[Nuclear]` and `[Phase-out]` are contradictory, and `[Nuclear]` and `[Expand]` are equivalent. The data `{source: report}` belong to `[Waste]`, the element on their line.
 
 An undercut targets an argument or an inference, never a statement. An incoming undercut (`<_` or `_`) beneath a statement, and an outgoing undercut (`_>`) whose child is a statement, are syntax errors (see [Syntactic constraints](#syntactic-constraints)). The one exception is an incoming undercut beneath the conclusion of an inference in a reconstruction, which targets that inference (see [Reconstructions](#reconstructions)).
 
@@ -192,7 +293,7 @@ An incoming undercut beneath a conclusion never targets the statement itself.
 ```
 
 ```ebnf
-Reconstruction    ::= ArgHeader? (PcsStatement+ Inference)+ PcsStatement
+Reconstruction    ::= (ArgHeader BLANK?)? (PcsStatement+ Inference)+ PcsStatement
 ArgHeader         ::= (ArgumentDef | ArgumentRef) Data? NEWLINE
 PcsStatement      ::= '(' PcsLabel ')' S (StatementDef | StatementRef | AnonStatement)
                       Data? NEWLINE Children?
@@ -209,6 +310,8 @@ PcsLabel          ::= [A-Za-z0-9_]* [0-9]   /* ends with a digit: 1, P1, C_2 */
 
 A PCS label consists of letters, digits and underscores and ends with a digit, so `(1)`, `(P1)` and `(C_2)` are PCS statements, while a line starting with `(Note)` or `(sic)` is not.
 
+The argument header may be separated from the first PCS statement by one or more blank lines. Since a header on its own line also matches a relation tree without children, the grammar is ambiguous here, and the ambiguity is resolved in favour of the reconstruction: an `ArgumentDef` or `ArgumentRef` on a line of its own, followed by a PCS statement directly or after blank lines, is the header of that reconstruction, not a separate block. An argument element with indented relations beneath it is always a relation tree, since relations cannot be attached to an argument header.
+
 An inference is written on one line (`----`, or `-- this follows from @1 and @2 by modus ponens --`) or across several lines, with the inference spec and its data between two lines of dashes:
 
 ```argdown
@@ -223,6 +326,15 @@ this follows from @P1 and @P2 by modus ponens
 The *inference spec* is plain text describing the inference. It is not inline Markdown: tags, mentions, statement references and emphasis are not recognized in it. The only structure in a spec are *PCS statement references*: an `@` directly followed by a PCS label, such as `@P1`. A reference refers to a labelled statement of the same reconstruction, not to a statement title. The label is the longest match of `PcsLabel`, so in `@P1,` and `@P1.` the label is `P1`. An `@` directly preceded by a letter, digit or underscore, as in `ann@example1`, does not start a reference.
 
 A backslash escapes the next character, which is then plain text (see `Escape` in the [inline layer](#inline-layer)). In a spec, this is needed for a literal `{`, which would otherwise start the data element, for a literal `\`, and for a literal `@` before a label: `\@P1` is the text `@P1`.
+
+```argdown
+(1) P
+(2) If P then Q
+-- modus ponens from @1 and @2, written \{MP\} in \@1's source {logic: propositional} --
+(3) Q
+```
+
+The spec of this inference is the text "modus ponens from @1 and @2, written {MP} in @1's source", with two PCS statement references, to (1) and (2). The escaped `\@1` is plain text, not a reference. The data `{logic: propositional}` belong to the inference.
 
 How an inference's premises and conclusion are determined is specified in [From Syntax to Model](#arguments-and-inferences).
 
@@ -243,6 +355,54 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | **Arguments are defined once.** No argument title has more than one `ArgumentDef`. | warning, for each later definition | The first definition determines the gist; later gists are ignored. |
 | **Arguments are reconstructed once.** No argument title heads more than one reconstruction. | warning, for each later reconstruction | The first reconstruction determines the argument's inferences; later ones contribute none. |
 
+Each of the following snippets violates one error constraint, in the order of the table.
+
+```argdown
+(1) P
+(1) If P then Q
+----
+(2) Q
+```
+
+```argdown
+[Nuclear]: We should build more nuclear power plants.
+  <_ <Lifecycle>
+```
+
+```argdown
+<Climate> >< [Nuclear]
+```
+
+```argdown
+[Rain] | [Snow] | [Rain]
+```
+
+```argdown
+(1) P
+-- follows from @2 --
+(2) Q
+```
+
+The following snippet is well-formed but raises both warnings. `<Climate>` keeps the first gist and the inference of the first reconstruction; the second reconstruction still yields its statements.
+
+```argdown
+<Climate>: Nuclear power is low-carbon.
+
+<Climate>: Nuclear power emits little carbon.
+
+<Climate>
+
+(1) P
+----
+(2) Q
+
+<Climate>
+
+(1) R
+----
+(2) S
+```
+
 #### Lists
 
 ```ebnf
@@ -250,15 +410,43 @@ List            ::= (ListItem NEWLINE)+
 ListItem        ::= ('*' | Number '.') S Inline
 ```
 
+```argdown
+* Open question: does @[Storage] hold for all waste types?
+* Check the cost figures.
+
+1. First step.
+2. Second step.
+```
+
+These are two lists. Lists do not contribute to the model: the mention of `[Storage]` creates neither a node nor a relation.
+
 #### Inline layer
 
 ```ebnf
 Inline          ::= (Text | Tag | Mention | Link | Bold | Italic | Escape)+
+Text            ::= /* any character that does not begin another alternative */
 Escape          ::= '\' [^\n]       /* the escaped character is plain text */
+Link            ::= '[' Inline ']' '(' [^)]* ')'   /* Markdown inline link */
 Tag             ::= '#' (Word | '(' [^)]+ ')')
 Mention         ::= '@' (StatementRef | ArgumentRef)
 Data            ::= '{' /* YAML flow mapping */ '}'
 ```
+
+```argdown
+[Waste]: Nuclear waste stays dangerous for *millennia*,
+which even @[Storage] concedes. #ecology #(long term)
+  <- [Storage]: **Deep** geological storage is safe, \#notatag. {confidence: 0.8}
+```
+
+The text of `[Waste]` has an italic span, a mention of `[Storage]` and the tags `ecology` and `long term`. The escaped `\#notatag` is plain text. The data `{confidence: 0.8}` are properties of `[Storage]`.
+
+**No references in inline content.** Inline content contains no statement or argument references. Square and angle brackets in it are plain text unless they belong to a mention (`@[T]`, `@<T>`) or a link (`[text](url)`):
+
+```argdown
+[T]: The following [link] is not a reference, and neither is <this>.
+```
+
+The text of `[T]` contains `[link]` and `<this>` as plain text; the statement has no relation to a statement `[link]` or an argument `<this>`, and neither node is created. Argdown has no Markdown reference-style links: `[link]` does not become a link, even though `[link]: …` elsewhere would look like a CommonMark link reference definition. (In Argdown, it defines a statement.)
 
 ## Argdown Model
 
@@ -820,9 +1008,53 @@ Each occurrence of a binary symbol, and each n-ary line, yields a new relation e
 
 The argument's `inferences` are the inferences of the reconstruction. The main conclusion is not stored: it is derived as the argument's single final conclusion (see the [inferential layer](#inferential-layer)). In a reconstruction without PCS statement references, this is the last statement.
 
+```argdown
+<Two steps>
+
+(1) A
+(2) If A then B
+-----
+(3) B
+(4) If A and B then C
+-- from @1, @3 and @4 --
+(5) C
+```
+
+The first inference has the default premises, (1) and (2), and concludes (3). The second inference names its premises, (1), (3) and (4), and concludes (5). Without the references, its premises would be (3) and (4). The argument's premises are (1), (2) and (4), its intermediate conclusion is (3), and its main conclusion is (5).
+
 ### Sections
 
 Each heading denotes a new `Subdebate`. Its label is the heading's text, and the heading's `Data` are its properties. Its members are the nodes that occur in the blocks after the heading, up to the next heading of the same or a higher level (fewer `#`), or the end of the document. Members of subsections are therefore members of the enclosing section, and nesting is derived from member inclusion, as specified in the [model](#subdebates).
+
+```argdown
+# Nuclear power
+
+[Nuclear]: We should build more nuclear power plants.
+
+## Safety
+
+[Waste]: Nuclear waste stays dangerous for millennia.
+
+## Cost
+
+<Subsidies>: Nuclear power needs permanent subsidies.
+
+# Climate
+
+[Nuclear]
+  <+ <Climate>: Nuclear power is low-carbon.
+```
+
+This yields four subdebates:
+
+| Subdebate | Members |
+|---|---|
+| Nuclear power | `[Nuclear]`, `[Waste]`, `<Subsidies>` |
+| Safety | `[Waste]` |
+| Cost | `<Subsidies>` |
+| Climate | `[Nuclear]`, `<Climate>` |
+
+Safety and Cost are nested in Nuclear power. Climate overlaps with Nuclear power, since the reference `[Nuclear]` denotes the same statement as its definition, but neither is nested in the other.
 
 ## Diagnostics
 
