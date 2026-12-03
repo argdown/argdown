@@ -9,7 +9,7 @@ import DebugLexerParserOutput from "@/components/DebugLexerParserOutput";
 import DebugModelOutput from "@/components/DebugModelOutput";
 import DebugNavigation from "@/components/DebugNavigation";
 import MapNavigation from "@/components/MapNavigation";
-import { useArgdownStore } from "../store.js";
+import { useArgdownStore } from "../store";
 
 const VizJsOutput = () => import("@/components/VizJsOutput.vue");
 const DagreD3Output = () => import("@/components/DagreD3Output.vue");
@@ -109,8 +109,8 @@ let currentArgdownQuery = "";
 router.beforeEach((to, from, next) => {
   if (to.query.argdown && to.query.argdown != currentArgdownQuery) {
     const store = useArgdownStore();
-    store.setArgdownInput(to.query.argdown);
     currentArgdownQuery = to.query.argdown;
+    store.setArgdownInput(decodeURIComponent(currentArgdownQuery));
     delete to.query.argdown;
     next(to);
     return;
