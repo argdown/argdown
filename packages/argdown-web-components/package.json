@@ -39,7 +39,7 @@
 	},
 	"devDependencies": {
 		"@microsoft/api-extractor": "^7.60.2",
-		"@sveltejs/vite-plugin-svelte": "^6.2.4",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@tsconfig/svelte": "^5.0.9",
 		"@types/node": "^24.19.4",
 		"eslint-config-prettier": "^10.1.9",
