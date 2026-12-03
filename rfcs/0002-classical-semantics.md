@@ -1,9 +1,9 @@
-# Classical Semantics for Argdown
+# Argdown Extension: Classical Semantics
 
 | | |
 |---|---|
 | **RFC** | (unassigned) |
-| **Title** | Classical Semantics for Argdown |
+| **Title** | Argdown Extension: Classical Semantics |
 | **Status** | Draft |
 | **Authors** | Gregor Betz |
 | **Created** | 2026-12-01 |
