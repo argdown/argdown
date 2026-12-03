@@ -42,6 +42,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@tsconfig/svelte": "^5.0.9",
 		"@types/node": "^24.19.4",
+		"eslint": "^10.16.0",
 		"eslint-config-prettier": "^10.1.9",
 		"panzoom": "^9.4.4",
 		"prettier": "^3.10.2",

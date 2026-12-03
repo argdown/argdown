@@ -37,6 +37,7 @@
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-vue": "^10.13.0",
+    "postcss": "^8.5.34",
     "prettier": "^3.10.2",
     "rimraf": "^6.1.4",
     "sass": "^1.108.2",
