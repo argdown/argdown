@@ -50,7 +50,7 @@
 
 ## Argdown Syntax
 
-The syntax is specified in two layers, following the Python language reference:
+The syntax is specified in two layers:
 
 1. The **lexical layer**, specified in prose, turns the source text into a stream of tokens. It handles comments, line continuation and indentation.
 2. The **syntactic layer**, specified as a grammar in [W3C-style EBNF](https://www.w3.org/TR/xml/#sec-notation), runs over that token stream.
@@ -115,20 +115,28 @@ The first four source lines form one element line, the definition of `[Nuclear]`
 **5. Tokens.** The lexer emits:
 
 - `NEWLINE` at the end of each element line;
-- `INDENT` when an element line is indented more deeply than the preceding one, and one `DEDENT` for each indentation level closed when it is indented less deeply;
+- `INDENT` and `DEDENT` for the indentation of child lines, as described below;
 - `BLANK` for one or more consecutive blank lines, which separate blocks.
 
-The indentation of an element line is that of its first source line. Indentation levels are kept on a stack, as in Python. An element line whose indentation matches no level on the stack is an error.
+**Indentation.** Indentation matters only for *child lines*, element lines that begin with a relation symbol. It says which element a relation belongs to: a child line belongs to the nearest child line above it that is indented less or, if there is none, to the nearest element line above it that is not a child line. A child line's indentation is the number of spaces and tabs before its symbol; a tab counts as one space.
+
+The lexer keeps track of the open indentation levels, starting from level 0:
+
+- A child line that is indented more deeply than the current level opens a new level: the lexer emits `INDENT`. How much deeper does not matter.
+- A child line indented as deeply as the current level is a sibling of the line before it. No token is emitted.
+- A child line indented less deeply closes levels until it reaches one with the same indentation, emitting one `DEDENT` per closed level. If no open level has exactly its indentation, the document is in error.
+
+Any other element line (a heading, a PCS statement, a line of dashes, a list item), any blank line, and the end of the document close all open levels. So the relations under a PCS statement end at the next PCS statement or inference, and every block starts at level 0.
 
 ```argdown
 [Nuclear]: We should build more nuclear power plants.
   <- [Waste]: Nuclear waste stays dangerous for millennia.
     <+ [Storage]: Deep geological storage is safe.
   - [Cost]: Nuclear power is too expensive.
- <- [Delay]: Indented by one space.
+ <- [Delay]: Indented by one space.  // error
 ```
 
-The lexer emits `INDENT` before `[Waste]`, `INDENT` before `[Storage]`, and one `DEDENT` before `[Cost]`. The last element line is an error: closing the level of two spaces leads back to level zero, not to one.
+`[Waste]` opens a level (`INDENT`); `[Storage]` opens another (`INDENT`); `[Cost]` closes the level of `[Storage]` (`DEDENT`), so it is a sibling of `[Waste]` and attacks `[Nuclear]`. The last child line is an error: closing the level of two spaces leads back to level 0, not to one space.
 
 ### Syntactic layer
 
@@ -366,6 +374,7 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | **PCS statement references point backwards.** Every PCS statement reference `@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
 | **Arguments are defined once.** No argument title has more than one `ArgumentDef`. | warning, for each later definition | The first definition determines the gist; later gists are ignored. |
 | **Arguments are reconstructed once.** No argument title heads more than one reconstruction. | warning, for each later reconstruction | The first reconstruction determines the argument's inferences; later ones contribute none. |
+| **Indentation is consistent.** The child lines of a block do not mix tabs and spaces in their indentation. | warning, for each block | Each tab counts as one space (see [Indentation](#lexical-layer)). |
 
 Each of the following snippets violates one error constraint, in the order of the table.
 
