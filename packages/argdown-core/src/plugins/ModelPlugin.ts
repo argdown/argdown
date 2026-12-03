@@ -1023,7 +1023,10 @@ export class ModelPlugin implements IArgdownPlugin {
         if (!argument) {
           argument = getArgument(response.arguments ?? {});
         }
-        if (currentSection) {
+        // The pcs puts the argument into the current section,
+        // unless the preceding argument description opts out with {isInGroup: false}
+        const isInGroup = argumentDescription?.data?.isInGroup;
+        if (currentSection && isInGroup !== false) {
           argument.section = currentSection;
         }
         //if there is a previous reconstruction, throw an error as this might lead to chaos and confusion
