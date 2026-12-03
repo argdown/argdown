@@ -166,7 +166,7 @@ const defaultSettings: DefaultSettings<IDotSettings> = {
       bold: false,
       charactersInLine: 40
     }),
-    images: ensure.object({
+    images: ensure.object<{ position: "top" | "bottom"; padding: number }>({
       position: "top",
       padding: 0
     })
@@ -189,7 +189,7 @@ const defaultSettings: DefaultSettings<IDotSettings> = {
       bold: false,
       charactersInLine: 40
     }),
-    images: ensure.object({
+    images: ensure.object<{ position: "top" | "bottom"; padding: number }>({
       position: "top",
       padding: 0
     })
