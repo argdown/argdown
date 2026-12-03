@@ -22,6 +22,42 @@ TODO: Don't we need additional logical relation symbols (syntax, mapped to seman
 - `[A] == [B]` for equivalent statements
 -->
 
+## Contents
+
+- [Summary](#summary)
+- [Argdown Syntax](#argdown-syntax)
+  - [Lexical layer](#lexical-layer)
+  - [Syntactic layer](#syntactic-layer)
+    - [Relation trees](#relation-trees)
+    - [Relation lists](#relation-lists)
+    - [Reconstructions](#reconstructions)
+    - [Syntactic constraints](#syntactic-constraints)
+    - [Lists](#lists)
+    - [Inline layer](#inline-layer)
+- [Argdown Model](#argdown-model)
+  - [Preliminaries](#preliminaries)
+  - [Nodes](#nodes)
+  - [Inferential layer](#inferential-layer)
+  - [Logical layer](#logical-layer)
+  - [Dialectical layer](#dialectical-layer)
+  - [Anchoring](#anchoring)
+    - [Anchored relations](#anchored-relations)
+    - [Reconciliation](#reconciliation)
+  - [Subdebates](#subdebates)
+  - [Exploring the model](#exploring-the-model)
+- [From Syntax to Model](#from-syntax-to-model)
+  - [Debate](#debate)
+  - [Nodes](#nodes-1)
+  - [Dialectical and logical relations](#dialectical-and-logical-relations)
+  - [Arguments and inferences](#arguments-and-inferences)
+  - [Sections](#sections)
+- [Diagnostics](#diagnostics)
+  - [Nodes](#nodes-2)
+  - [Inferential layer](#inferential-layer-1)
+  - [Logical layer](#logical-layer-1)
+  - [Dialectical layer](#dialectical-layer-1)
+  - [Anchoring](#anchoring-1)
+
 ## Summary
 
 ## Argdown Syntax
