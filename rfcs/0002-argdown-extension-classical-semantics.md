@@ -285,7 +285,7 @@ This appendix is non-normative. Its Alloy commands, and the predicate `allValuat
 
 ### Running the Alloy module
 
-The Alloy blocks of RFC 0001, followed by those of this document, form one Alloy module. Run it as described in Appendix A of RFC 0001, but extract the blocks of both documents:
+The Alloy blocks of RFC 0001, followed by those of this document, form one Alloy module. Run it as described in Appendix B of RFC 0001, but extract the blocks of both documents:
 
 ```sh
 awk '/^```alloy$/ { f = 1; next } /^```$/ { f = 0 } f' \

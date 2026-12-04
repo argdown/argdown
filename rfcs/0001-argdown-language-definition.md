@@ -44,7 +44,12 @@
   - [Logical layer](#logical-layer-1)
   - [Dialectical layer](#dialectical-layer-1)
   - [Anchoring](#anchoring-1)
-- [Appendix A: Checking the specification](#appendix-a-checking-the-specification)
+- [Appendix A: Compatibility with Argdown 2.x](#appendix-a-compatibility-with-argdown-2x)
+  - [What 2.x rejects and RFC 0001 accepts](#what-2x-rejects-and-rfc-0001-accepts)
+  - [What 2.x accepts and RFC 0001 rejects](#what-2x-accepts-and-rfc-0001-rejects)
+  - [Same source, different reading](#same-source-different-reading)
+  - [Model](#model)
+- [Appendix B: Checking the specification](#appendix-b-checking-the-specification)
   - [Running the Alloy module](#running-the-alloy-module)
   - [Exploring the model](#exploring-the-model)
 
@@ -69,9 +74,9 @@ The lexer turns the source text into tokens in five steps: it splits the text in
 
 If the document begins with a source line `===`, the source lines up to the next `===` line are front matter. They are exempt from the following steps and passed to the grammar unchanged, one `YamlLine` each. Argdown comments and markers are not recognized in front matter; YAML has comments of its own.
 
-**2. Comments.** `//` up to the end of the line and `/* … */` are comments. A comment starts only at the start of a source line or directly after whitespace: `//` or `/*` preceded by any other character is plain text. So `https://example.org` and `src/*.ts` contain no comment, while `[T]: text // note` ends in one. A block comment ends at the first `*/`.
+**2. Comments.** `//` up to the end of the line is a *line comment*; `/* … */` and the HTML comment `<!-- … -->` are *block comments*. A `//` or `/*` starts a comment only at the start of a source line or directly after whitespace: preceded by any other character, it is plain text. So `https://example.org` and `src/*.ts` contain no comment, while `[T]: text // note` ends in one. `<!--` starts a comment wherever it occurs, as in HTML and Markdown. A block comment ends at the first `*/` or `-->`, respectively.
 
-Comments are removed. A `//` comment is removed up to, but not including, its line break. A block comment is removed from `/*` through `*/`, line breaks included, so the source lines it spans become one: whatever follows the `*/` continues the source line on which the comment began, which keeps its indentation. A non-blank source line with nothing but whitespace left is a *comment-only line* and is dropped. It is not a blank line, and it neither starts nor ends an element line.
+Comments are removed. A line comment is removed up to, but not including, its line break. A block comment is removed from its opening `/*` or `<!--` through its closing `*/` or `-->`, line breaks included, so the source lines it spans become one: whatever follows the comment continues the source line on which the comment began, which keeps its indentation. A non-blank source line with nothing but whitespace left is a *comment-only line* and is dropped. It is not a blank line, and it neither starts nor ends an element line.
 
 ```argdown
 [Nuclear]: We should build /* more on
@@ -102,7 +107,7 @@ A source line that consists of dashes only is never continued: the next source l
 
 Since a marker must be followed by whitespace, text such as `#ecology`, `*really*`, `**not**` or `_very_` at the start of a source line is no marker, and the source line is a continuation line.
 
-**Escapes.** A backslash keeps the character after it from being recognized. `\//` and `\/*` start no comment, since the `//` or `/*` is preceded by a backslash, not by whitespace. `\- and so on`, `\(2019) found` and `\2026. The` begin with no marker, so they are continuation lines. The backslash stays in the text and is removed later as an `Escape` (see the [inline layer](#inline-layer)), leaving `//`, `- and so on`, and so on. Escapes are recognized in inline text and in inference specs. Data have no escapes, so in data a `//` or `/*` after whitespace always starts a comment.
+**Escapes.** A backslash keeps the character after it from being recognized. `\//` and `\/*` start no comment, since the `//` or `/*` is preceded by a backslash, not by whitespace, and `\<!--` starts none either. `\- and so on`, `\(2019) found` and `\2026. The` begin with no marker, so they are continuation lines. The backslash stays in the text and is removed later as an `Escape` (see the [inline layer](#inline-layer)), leaving `//`, `- and so on`, and so on. Escapes are recognized in inline text and in inference specs. Data have no escapes, so in data a `//` or `/*` after whitespace, and a `<!--` anywhere, always starts a comment.
 
 ```argdown
 [Nuclear]: Nuclear power is safe. A study
@@ -368,10 +373,10 @@ The grammar is ambiguous in a few places, mostly because almost any element line
 4. **Brackets in inline content are plain text.** Inline content contains no statement or argument references. Square and angle brackets in it are plain text unless they belong to a mention (`@[T]`, `@<T>`) or a link (`[text](url)`):
 
    ```argdown
-   [T]: The following [link] is not a reference, and neither is <this>.
+   [T]: The following [box] is not a reference, and neither is <this>.
    ```
 
-   The text of `[T]` contains `[link]` and `<this>` as plain text; the statement has no relation to a statement `[link]` or an argument `<this>`, and neither node is created. Argdown has no Markdown reference-style links: `[link]` does not become a link, even though `[link]: …` elsewhere would look like a CommonMark link reference definition. (In Argdown, it defines a statement.)
+   The text of `[T]` contains `[box]` and `<this>` as plain text; the statement has no relation to a statement `[box]` or an argument `<this>`, and neither node is created.
 
 #### Syntactic constraints
 
@@ -479,9 +484,11 @@ The text of `[Waste]` has an italic span, a mention of `[Storage]` and the tags 
 
 Inline content contains no references: brackets in it are plain text unless they belong to a mention or a link (see [Ambiguity resolution](#ambiguity-resolution)).
 
+Shortcodes such as `.v.` or `:v:` are plain text as well. A renderer MAY display them as symbols, such as `∨`; which shortcodes it knows is up to the tool.
+
 ## Argdown Model
 
-The Argdown model is the abstract data model of Argdown, together with its well-formedness constraints, written as an [Alloy](https://alloytools.org) specification. All Alloy blocks in this document, read in order, form a single Alloy module. The `run` and `check` commands of [Appendix A](#appendix-a-checking-the-specification) are part of that module, but not of the specification: they only test it.
+The Argdown model is the abstract data model of Argdown, together with its well-formedness constraints, written as an [Alloy](https://alloytools.org) specification. All Alloy blocks in this document, read in order, form a single Alloy module. The `run` and `check` commands of [Appendix B](#appendix-b-checking-the-specification) are part of that module, but not of the specification: they only test it.
 
 The model is presented layer by layer. Each section has the same three parts:
 
@@ -1223,7 +1230,51 @@ pred implicitRelation[n: Node] {
 }
 ```
 
-## Appendix A: Checking the specification
+## Appendix A: Compatibility with Argdown 2.x
+
+This appendix is non-normative. It lists where RFC 0001 departs from Argdown 2.x, which has no specification of its own: it is defined by its implementation, `@argdown/core`. Where this appendix and the rules above disagree, the rules govern.
+
+Most of Argdown carries over unchanged: definitions and references, relation trees, premise-conclusion structures, headings, front matter, lists, tags, mentions, links and data.
+
+### What 2.x rejects and RFC 0001 accepts
+
+RFC 0001 adds syntax that is a parse error in 2.x, so no 2.x document changes meaning through it:
+
+- relation lists (`[A] -> [B]`, chains), the symbol `==`, and the n-ary relations `|` and `!`;
+- PCS labels with letters, such as `(P1)`, and PCS statement references, such as `@P1`, in inference specs;
+- square and angle brackets as plain text in inline content (`The [box] is plain text.`);
+- relation symbols without a following space at the start of a continuation line (`+5% this year`), which are now text.
+
+Several reconstructions of the same argument are an error in 2.x and a warning here.
+
+### What 2.x accepts and RFC 0001 rejects
+
+**Undercuts of statements.** 2.x accepts an undercut beneath any statement. Beneath a statement outside a reconstruction, and beneath a premise before the first inference, it undercuts the statement. Beneath a later premise, it undercuts the inference *before* that premise, which is rarely what the author meant. RFC 0001 makes both an error: an undercut targets an argument or an inference (see [Syntactic constraints](#syntactic-constraints)). Beneath a conclusion, both versions undercut the inference that leads to it.
+
+### Same source, different reading
+
+| Source | Argdown 2.x | RFC 0001 |
+|---|---|---|
+| `//` directly after a non-space, as in `https://example.org` | starts a comment, so the rest of the line is lost | plain text |
+| `@include(file)` | replaced anywhere, by the file's text as is | replaced only on a line of its own; the included file's front matter is dropped |
+| `.~.`, `:v:` and other shortcodes | replaced by a symbol (`¬`, `∨`) in the model | plain text in the model; a renderer may replace them |
+| `(P1)` at the start of a continuation line | text | a PCS statement |
+| inference text, as in `-- Modus ponens, Modus tollens --` | a comma-separated list of rule names, with inline markup | one plain-text spec; `@1` refers to statement (1) |
+
+### Model
+
+The 2.x model groups statements into *equivalence classes* by title and adjusts relations while building the map. RFC 0001 stores what the document asserts and derives the rest.
+
+- **Repeated definitions.** In 2.x, all definitions of `[T]` belong to one equivalence class: the map shows one node, the *last* definition supplies its text (unless one is marked `isCanonical`), and data and tags of all occurrences are merged. In RFC 0001, each definition is a statement of its own, linked to the first by an `equivalent` relation; references denote the *first* definition, each statement keeps its own data and tags, and `duplicateLabel` warns about the shared label.
+- **Repeated argument definitions.** In 2.x the last gist is shown; in RFC 0001 the first gist counts, and later ones raise a warning.
+- **Relations of reconstructed arguments.** 2.x moves the outgoing relations of a reconstructed argument to its main conclusion, and an undercut of the argument to its last inference. RFC 0001 keeps them as written: the argument is the source, and the undercut targets the argument as a whole.
+- **Derived relations.** The 2.x map draws a support between two arguments when the conclusion of one is a premise of the other, and moves a statement's relations onto the arguments that contain it. In RFC 0001, the first are *implicit relations* (see [Anchoring](#anchoring)), and a tool may draw them. The second have no counterpart: an attack on a premise is not an attack on the argument, and it is anchored only by a logical relation (`><`, `!`, `|`, `==`).
+- **Strict mode.** The 2.x `strict` mode reads a support between statements as entailment and an attack as contrariety. RFC 0001 has no such mode: contrariety is written `[A] ! [B]`, and a support between statements remains a support.
+- **Sections.** In 2.x, each node belongs to exactly one section, by default the one of its first definition. In RFC 0001, a subdebate contains every node that occurs under its heading, so subdebates may overlap.
+- **Untitled nodes.** 2.x gives them generated titles such as "Untitled 1". RFC 0001 gives them the empty label; an untitled argument raises `emptyArgumentLabel`.
+- **Special data keys.** 2.x interprets `isCanonical`, `isInGroup`, `isGroup` and `isClosed`. In RFC 0001, data are opaque properties; tools may interpret these keys as before.
+
+## Appendix B: Checking the specification
 
 This appendix is non-normative. Its Alloy commands do not add to the specification; they test it.
 
