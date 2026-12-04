@@ -646,6 +646,28 @@ pred feedConnected[a: Argument] {
 }
 ```
 
+Two relations extend the roles of statements in an argument to all nodes: each node *gives* and *assumes* statements. A statement plays both roles for itself.
+
+| Node | gives | assumes |
+|---|---|---|
+| statement *s* | *s* itself | *s* itself |
+| reconstructed argument *a* | its main conclusion | its premises |
+| sketched argument *a* | nothing | nothing |
+
+A sketched argument has no inferences, so it gives and assumes nothing. Inherited relations (see the [dialectical layer](#dialectical-layer)) and [anchoring](#anchoring) rest on these two relations.
+
+```alloy
+-- What a node gives: an argument its main conclusion, a statement itself.
+fun gives: Node -> Statement {
+  { a: Argument, s: Statement | s in finalConclusionsOf[a] } + (Statement <: iden)
+}
+
+-- What a node assumes: an argument its premises, a statement itself.
+fun assumes: Node -> Statement {
+  { a: Argument, s: Statement | s in premisesOf[a] } + (Statement <: iden)
+}
+```
+
 #### Constraints
 
 By construction:
@@ -787,6 +809,46 @@ fun undercutsArgument: Node -> Argument {
 }
 ```
 
+A node *inherits* the supports and attacks of the statements it gives and assumes. An argument inherits the outgoing relations of its main conclusion and the incoming relations of its premises; a statement inherits the relations of the statements equivalent to it.
+
+```argdown
+[Storage]: Deep geological storage is safe.
+  +> [Waste]: Nuclear waste can be managed.
+
+<Manageable>
+
+(1) [Waste]
+(2) If nuclear waste can be managed, nuclear power is safe.
+-----
+(3) [Safe]: Nuclear power is safe.
+  -> [Risky]: Nuclear power is too risky.
+```
+
+`[Storage]` supports a premise of `<Manageable>`, so it inherits a support of `<Manageable>`. The main conclusion of `<Manageable>` attacks `[Risky]`, so `<Manageable>` inherits an attack on `[Risky]`. The same holds if (1) is written `[Waste]: Nuclear waste can be managed.`, which defines a new statement equivalent to the first (see [Nodes](#nodes-1)).
+
+Inheritance re-reads a single asserted relation; it never chains two of them. Whether `[A] +> [B] +> [C]` makes A support C depends on how support is read, which this definition leaves open. Undercuts are not inherited.
+
+```alloy
+-- n1 -> n2 is in inheritedSupports iff no support from n1 to n2 is
+-- asserted, but one is asserted
+--   from n1, or from a statement equivalent to what n1 gives,
+--   to n2, or to a statement equivalent to what n2 assumes.
+fun inheritedSupports: Node -> Node {
+  { n1, n2: Node | n1 != n2
+      and (some r: Support | r.source in n1 + n1.gives.equivalence
+                         and r.target in n2 + n2.assumes.equivalence)
+      and (no r: Support | r.source = n1 and r.target = n2) }
+}
+
+-- n1 -> n2 is in inheritedAttacks iff the same holds for attacks.
+fun inheritedAttacks: Node -> Node {
+  { n1, n2: Node | n1 != n2
+      and (some r: Attack | r.source in n1 + n1.gives.equivalence
+                        and r.target in n2 + n2.assumes.equivalence)
+      and (no r: Attack | r.source = n1 and r.target = n2) }
+}
+```
+
 #### Constraints
 
 ```alloy
@@ -813,25 +875,7 @@ Anchoring is derived, never stored. It covers supports and attacks; undercuts ar
 
 #### Anchored relations
 
-Each node *gives* and *assumes* statements:
-
-| Node | gives | assumes |
-|---|---|---|
-| statement *s* | *s* itself | *s* itself |
-| reconstructed argument *a* | its main conclusion | its premises |
-| sketched argument *a* | nothing | nothing |
-
-```alloy
--- What a node gives: an argument its main conclusion, a statement itself.
-fun gives: Node -> Statement {
-  { a: Argument, s: Statement | s in finalConclusionsOf[a] } + (Statement <: iden)
-}
-
--- What a node assumes: an argument its premises, a statement itself.
-fun assumes: Node -> Statement {
-  { a: Argument, s: Statement | s in premisesOf[a] } + (Statement <: iden)
-}
-```
+Anchoring compares what a source *gives* with what a target *assumes* (see the [inferential layer](#inferential-layer)).
 
 A *logical fact* is the fact that two statements are equivalent, or that they conflict, as derived in the [logical layer](#logical-layer). A logical fact may be complex: it may rest on several logical relations, such as a chain of `equivalent` relations. (The term is unrelated to Alloy's `fact`, which states a constraint; this document always writes "logical fact" in full.)
 
@@ -1268,7 +1312,7 @@ The 2.x model groups statements into *equivalence classes* by title and adjusts 
 - **Repeated definitions.** In 2.x, all definitions of `[T]` belong to one equivalence class: the map shows one node, the *last* definition supplies its text (unless one is marked `isCanonical`), and data and tags of all occurrences are merged. In RFC 0001, each definition is a statement of its own, linked to the first by an `equivalent` relation; references denote the *first* definition, each statement keeps its own data and tags, and `duplicateLabel` warns about the shared label.
 - **Repeated argument definitions.** In 2.x the last gist is shown; in RFC 0001 the first gist counts, and later ones raise a warning.
 - **Relations of reconstructed arguments.** 2.x moves the outgoing relations of a reconstructed argument to its main conclusion, and an undercut of the argument to its last inference. RFC 0001 keeps them as written: the argument is the source, and the undercut targets the argument as a whole.
-- **Derived relations.** The 2.x map draws a support between two arguments when the conclusion of one is a premise of the other, and moves a statement's relations onto the arguments that contain it. In RFC 0001, the first are *implicit relations* (see [Anchoring](#anchoring)), and a tool may draw them. The second have no counterpart: an attack on a premise is not an attack on the argument, and it is anchored only by a logical relation (`><`, `!`, `|`, `==`).
+- **Derived relations.** The 2.x map draws a support between two arguments when the conclusion of one is a premise of the other, and moves a statement's relations onto the arguments that contain it, if the statement is not drawn itself. In RFC 0001, the first are *implicit relations* (see [Anchoring](#anchoring)), and the second are *inherited relations* (see the [dialectical layer](#dialectical-layer)). Both are derived, not asserted, and a tool may draw them. 2.x also moves a statement's undercuts onto the arguments that conclude it; RFC 0001 does not inherit undercuts.
 - **Strict mode.** The 2.x `strict` mode reads a support between statements as entailment and an attack as contrariety. RFC 0001 has no such mode: contrariety is written `[A] ! [B]`, and a support between statements remains a support.
 - **Sections.** In 2.x, each node belongs to exactly one section, by default the one of its first definition. In RFC 0001, a subdebate contains every node that occurs under its heading, so subdebates may overlap.
 - **Untitled nodes.** 2.x gives them generated titles such as "Untitled 1". RFC 0001 gives them the empty label; an untitled argument raises `emptyArgumentLabel`.
@@ -1327,4 +1371,19 @@ run anchoredArgumentAttack {
 run implicitArgumentSupport {
   some implicitSupports & Argument -> Argument
 } for 5 but 20 Entity
+
+-- An argument inherits an attack from its main conclusion, and another
+-- argument inherits a support of one of its premises.
+run inheritedRelations {
+  some inheritedAttacks & Argument -> Statement
+  some inheritedSupports & Statement -> Argument
+} for 5 but 12 Entity
+
+-- Inheritance never relates a node to itself, and a sketched argument
+-- inherits only what is asserted of itself. Expect no counterexample.
+check inheritedFromAssertions {
+  no (inheritedSupports + inheritedAttacks) & iden
+  all a: Argument, n: Node | no a.inferences and a -> n in inheritedSupports
+    implies some r: Support | r.source = a and r.target in n + n.assumes.equivalence
+} for 5 but 12 Entity
 ```
