@@ -34,6 +34,13 @@ export default withPwa(
       }
     },
     head: [
+      // Hide the feedback banner before the first paint for readers who
+      // dismissed it. The key must match STORAGE_KEY in FeedbackBanner.vue.
+      [
+        "script",
+        {},
+        `try{if(localStorage.getItem("argdown-banner-dismissed:rfc-0001"))document.documentElement.classList.add("feedback-banner-dismissed")}catch(e){}`
+      ],
       [
         "link",
         {
