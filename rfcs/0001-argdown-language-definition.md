@@ -55,6 +55,8 @@
 
 ## Summary
 
+This RFC defines Argdown, a plain-text language for reconstructing arguments and debates, independently of any implementation. It specifies four things. The **syntax** has two layers: a lexical layer, given in prose, turns the source text into tokens and resolves comments, includes and indentation; a syntactic layer, given as a W3C-style EBNF grammar, runs over those tokens. The **model** is an abstract data model, written as an Alloy specification. Its nodes are statements and arguments, and they are connected in three layers: an inferential layer of inferences from premises to a conclusion, a logical layer of relations such as equivalence and contradiction between statements, and a dialectical layer of supports, attacks and undercuts. The model stores only what a document asserts. Everything that follows from it is derived, for example whether a support or attack is *anchored* in the declared logical relations. The **mapping from syntax to model** states, construct by construct, which model a document denotes. A document is well-formed if it parses and its model satisfies the model's constraints. The **diagnostics** are warnings and infos about well-formed models that are allowed but possibly flawed. The RFC deliberately leaves semantics open: logical relations have an intended reading, but consistency and entailment are left to extensions such as RFC 0002. Appendix A lists where the RFC departs from Argdown 2.x.
+
 ## Argdown Syntax
 
 The syntax is specified in two layers:
