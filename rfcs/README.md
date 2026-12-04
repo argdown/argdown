@@ -25,11 +25,13 @@ Each RFC starts with a header table (number, title, status, authors, created, re
 | [0001](0001-argdown-language-definition.md) | Argdown Language Definition | Draft |
 | [0002](0002-argdown-extension-classical-semantics.md) | Argdown Extension: Classical Semantics | Draft |
 | 0006 | RDF/SHACL encoding of the Argdown model | Planned |
-| 0008 | Argdown Parser Architecture | Draft ([#670](https://github.com/argdown/argdown/pull/670)) |
+| [0008](0008-argdown-parser-architecture.md) | Argdown Parser Architecture | Draft |
 
 RFC 0001 defines Argdown: its syntax, its model, the mapping between them, and its diagnostics. It is deliberately non-committal about semantics.
 
 An *extension* is an optional RFC that adds to the Argdown model or interprets it, such as RFC 0002. RFC 0001 does not depend on any extension. Extensions are titled "Argdown Extension: …".
+
+Files whose names start with `_` are earlier drafts that RFC 0001 supersedes. They are kept for reference only.
 
 ## Argdown 3.0 roadmap
 
