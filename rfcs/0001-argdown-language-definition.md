@@ -126,7 +126,8 @@ The lexer keeps track of the open indentation levels, starting from level 0:
 
 - A child line that is indented more deeply than the current level opens a new level: the lexer emits `INDENT`. How much deeper does not matter.
 - A child line indented as deeply as the current level is a sibling of the line before it. No token is emitted.
-- A child line indented less deeply closes levels until it reaches one with the same indentation, emitting one `DEDENT` per closed level. If no open level has exactly its indentation, the document is in error.
+- A child line indented less deeply closes levels until it reaches one with the same indentation, emitting one `DEDENT` per closed level.
+- If no open level has exactly its indentation, the child line closes levels until it reaches the deepest open level that is indented less deeply. It is then treated as if it were indented exactly as deeply as that level: it is a sibling of the lines at that level, and that level stays the current level. This raises a warning (see [Syntactic constraints](#syntactic-constraints)). If that level is level 0, no element remains for the line to attach to, and the document is in error.
 
 Any other element line (a heading, a PCS statement, a line of dashes, a list item), any blank line, and the end of the document close all open levels. So the relations under a PCS statement end at the next PCS statement or inference, and every block starts at level 0.
 
@@ -138,7 +139,19 @@ Any other element line (a heading, a PCS statement, a line of dashes, a list ite
  <- [Delay]: Indented by one space.  // error
 ```
 
-`[Waste]` opens a level (`INDENT`); `[Storage]` opens another (`INDENT`); `[Cost]` closes the level of `[Storage]` (`DEDENT`), so it is a sibling of `[Waste]` and attacks `[Nuclear]`. The last child line is an error: closing the level of two spaces leads back to level 0, not to one space.
+`[Waste]` opens a level (`INDENT`); `[Storage]` opens another (`INDENT`); `[Cost]` closes the level of `[Storage]` (`DEDENT`), so it is a sibling of `[Waste]` and attacks `[Nuclear]`. The last child line is an error: the only open level indented less deeply than one space is level 0.
+
+A dedent that lands between two open levels is only a warning:
+
+```argdown
+[Nuclear]: We should build more nuclear power plants.
+    <- [Waste]: Nuclear waste stays dangerous for millennia.
+        <+ [Storage]: Deep geological storage is safe.
+      - [Cost]: Nuclear power is too expensive.  // warning
+      <+ [Jobs]: Nuclear power creates jobs.
+```
+
+No open level has six spaces, so `[Cost]` closes the level of `[Storage]` and joins the level of four spaces: it is a sibling of `[Waste]` and attacks `[Nuclear]`. The current level is still four spaces, so `[Jobs]`, at six spaces, opens a new level beneath `[Cost]`: it supports `[Cost]`, not `[Nuclear]`. Argdown 2.x resolves uneven dedents in the same way.
 
 ### Syntactic layer
 
@@ -377,6 +390,7 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | **Arguments are defined once.** No argument title has more than one `ArgumentDef`. | warning, for each later definition | The first definition determines the gist; later gists are ignored. |
 | **Arguments are reconstructed once.** No argument title heads more than one reconstruction. | warning, for each later reconstruction | The first reconstruction determines the argument's inferences; later ones contribute none. |
 | **Indentation is consistent.** The child lines of a block do not mix tabs and spaces in their indentation. | warning, for each block | Each tab counts as one space (see [Indentation](#lexical-layer)). |
+| **Dedents return to an open level.** A child line indented less deeply than the current level is indented exactly as deeply as an open level. | warning, for each such child line | The line joins the deepest open level indented less deeply than it (see [Indentation](#lexical-layer)). If that is level 0, the document is in error instead. |
 
 Each of the following snippets violates one error constraint, in the order of the table.
 
