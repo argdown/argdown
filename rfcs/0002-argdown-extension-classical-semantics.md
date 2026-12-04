@@ -16,16 +16,21 @@ The Argdown model (RFC 0001) gives logical relations an intended reading, but no
 
 Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. Classical semantics thus assumes that every inference in the model is valid.
 
-Positions are entities and are stored with the model. Everything else defined here is, like anchoring, derived and never stored. The Alloy blocks of this document extend the Alloy module of RFC 0001 and use its names; [Checking the specification](#checking-the-specification) explains how to run them together.
+Positions are entities and are stored with the model. Everything else defined here is, like anchoring, derived and never stored. The Alloy blocks of this document extend the Alloy module of RFC 0001 and use its names; [Appendix A](#appendix-a-checking-the-specification) explains how to run them together and holds the commands that test them.
 
 ## Valuations
 
-A *valuation* assigns a truth value to every statement. Valuations are not entities: they do not extend `Entity`, carry no metadata and are never stored. They serve only to state the semantics. An instance of the extended Alloy module is therefore a model together with some valuations; only its entities belong to the model. The same holds for the theories below.
+A *valuation* assigns a truth value to every statement. Valuations are not entities: they do not extend `Entity`, carry no metadata and are never stored. They serve only to state the semantics. A valuation is identified with the statements it makes true, so no two valuations make the same statements true. An instance of the extended Alloy module is therefore a model together with some valuations; only its entities belong to the model. The same holds for the theories below.
 
 ```alloy
 -- A valuation makes some statements true and all others false.
 sig Valuation {
   trueStatements: set Statement
+}
+
+-- A valuation is identified with the statements it makes true.
+fact valuationsAreDistinct {
+  all disj v, w: Valuation | v.trueStatements != w.trueStatements
 }
 ```
 
@@ -263,11 +268,24 @@ If *T_L* is inconsistent, so is *T_D*, every reconstructed argument has inconsis
 
 Several diagnostics of RFC 0001 detect special cases of these checks without SAT solving: `equivalentAndContradictory` and `selfConflictingStatement` (an inconsistent or restrictive logical theory), and `conflictingPremises` and `premiseConflictsWithConclusion` (inconsistent premises).
 
-## Checking the specification
+## Limitations
+
+- **Defeasible inferences** are not covered. Every inference is read as valid.
+- **Reasoning under inconsistency** is not covered. Once a theory is inconsistent, it entails everything; maximal consistent subsets or a paraconsistent semantics could be added later.
+- **Linked anchoring**, where a statement anchors a relation only together with other statements, is not covered.
+
+## Unresolved questions
+
+- **Source of positions.** It is open whether positions are written in Argdown documents at all, or loaded separately, for example from survey data, annotations or model outputs, and added to a model built from a document. If they are written in documents, they need a notation, such as a block that names a proponent and lists the statements it accepts and rejects.
+- **Positions on arguments.** A proponent may accept or reject an argument as a whole, or one of its inferences. Positions here range over statements only.
+
+## Appendix A: Checking the specification
+
+This appendix is non-normative. Its Alloy commands, and the predicate `allValuations` they use, do not add to the specification; they test it.
 
 ### Running the Alloy module
 
-The Alloy blocks of RFC 0001, followed by those of this document, form one Alloy module. To check it, extract the blocks into a single file from the repository root:
+The Alloy blocks of RFC 0001, followed by those of this document, form one Alloy module. Run it as described in Appendix A of RFC 0001, but extract the blocks of both documents:
 
 ```sh
 awk '/^```alloy$/ { f = 1; next } /^```$/ { f = 0 } f' \
@@ -275,13 +293,7 @@ awk '/^```alloy$/ { f = 1; next } /^```$/ { f = 0 } f' \
   rfcs/0002-argdown-extension-classical-semantics.md > argdown-classical.als
 ```
 
-The order of the files matters only for readability; Alloy resolves names regardless of order. Open `argdown-classical.als` in the [Alloy Analyzer](https://alloytools.org) 6 and choose *Execute → Execute All*, or run all commands from the command line:
-
-```sh
-java -jar org.alloytools.alloy.dist.jar exec argdown-classical.als
-```
-
-The expected outcome is: every `check` finds no counterexample, and every `run` finds an instance. This covers the commands of RFC 0001 as well.
+The order of the files matters only for readability; Alloy resolves names regardless of order. The expected outcome is again: every `check` finds no counterexample, and every `run` finds an instance. This covers the commands of RFC 0001 as well.
 
 ### Complete valuations
 
@@ -308,14 +320,14 @@ check equivalenceIsSound {
   all v: Valuation | satisfies[v, LogicalTheory] implies
     all s1, s2: Statement | s1 -> s2 in equivalence implies
       (s1 in v.trueStatements iff s2 in v.trueStatements)
-} for 5 but 20 Entity
+} for 2 but 3 Statement, 12 Entity
 
 -- Conflict, as derived in RFC 0001, is classically sound.
 check conflictIsSound {
   all v: Valuation | satisfies[v, LogicalTheory] implies
     no s1, s2: Statement |
       s1 -> s2 in conflicts and s1 + s2 in v.trueStatements
-} for 5 but 20 Entity
+} for 2 but 3 Statement, 12 Entity
 ```
 
 The remaining commands assume `allValuations` and limit the model to three statements, for which eight valuations suffice.
@@ -327,7 +339,7 @@ check classicalAnchoringExtendsAnchoring {
     anchoredSupports in classicallyAnchoredSupports[DebateTheory]
     anchoredAttacks  in classicallyAnchoredAttacks[DebateTheory]
   }
-} for 3 but 3 Statement, 8 Valuation, 12 Entity
+} for 2 but 3 Statement, 8 Valuation, 10 Entity
 
 -- A consistent debate with a support that is classically anchored,
 -- but not anchored.
@@ -335,7 +347,7 @@ run classicalOnlySupport {
   allValuations
   consistent[DebateTheory]
   some (classicallyAnchoredSupports[DebateTheory] - anchoredSupports)
-} for 3 but 3 Statement, 8 Valuation, 12 Entity
+} for 2 but 3 Statement, 8 Valuation, 12 Entity
 
 -- A position that is coherent with the logical theory, but becomes
 -- incoherent once the inferences are taken into account.
@@ -344,7 +356,7 @@ run incoherentThroughInferences {
   consistent[DebateTheory]
   some q: Position |
     coherent[LogicalTheory, q] and not coherent[DebateTheory, q]
-} for 3 but 3 Statement, 8 Valuation, 12 Entity
+} for 2 but 3 Statement, 8 Valuation, 12 Entity
 
 -- A complete, coherent position is extended by exactly one valuation
 -- that satisfies the debate theory.
@@ -352,16 +364,5 @@ check completeCoherentPositionsAreValuations {
   allValuations implies all q: Position |
     complete[q] and coherent[DebateTheory, q] implies
       one v: Valuation | satisfies[v, DebateTheory] and extendsPosition[v, q]
-} for 3 but 3 Statement, 8 Valuation, 12 Entity
+} for 2 but 3 Statement, 8 Valuation, 12 Entity
 ```
-
-## Limitations
-
-- **Defeasible inferences** are not covered. Every inference is read as valid.
-- **Reasoning under inconsistency** is not covered. Once a theory is inconsistent, it entails everything; maximal consistent subsets or a paraconsistent semantics could be added later.
-- **Linked anchoring**, where a statement anchors a relation only together with other statements, is not covered.
-
-## Unresolved questions
-
-- **Source of positions.** It is open whether positions are written in Argdown documents at all, or loaded separately, for example from survey data, annotations or model outputs, and added to a model built from a document. If they are written in documents, they need a notation, such as a block that names a proponent and lists the statements it accepts and rejects.
-- **Positions on arguments.** A proponent may accept or reject an argument as a whole, or one of its inferences. Positions here range over statements only.

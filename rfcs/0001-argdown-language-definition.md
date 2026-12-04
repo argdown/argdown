@@ -32,7 +32,6 @@
     - [Anchored relations](#anchored-relations)
     - [Reconciliation](#reconciliation)
   - [Subdebates](#subdebates)
-  - [Exploring the model](#exploring-the-model)
 - [From Syntax to Model](#from-syntax-to-model)
   - [Debate](#debate)
   - [Nodes](#nodes-1)
@@ -45,6 +44,9 @@
   - [Logical layer](#logical-layer-1)
   - [Dialectical layer](#dialectical-layer-1)
   - [Anchoring](#anchoring-1)
+- [Appendix A: Checking the specification](#appendix-a-checking-the-specification)
+  - [Running the Alloy module](#running-the-alloy-module)
+  - [Exploring the model](#exploring-the-model)
 
 ## Summary
 
@@ -465,7 +467,7 @@ Inline content contains no references: brackets in it are plain text unless they
 
 ## Argdown Model
 
-The Argdown model is the abstract data model of Argdown, together with its well-formedness constraints, written as an [Alloy](https://alloytools.org) specification. All Alloy blocks in this document, read in order, form a single Alloy module.
+The Argdown model is the abstract data model of Argdown, together with its well-formedness constraints, written as an [Alloy](https://alloytools.org) specification. All Alloy blocks in this document, read in order, form a single Alloy module. The `run` and `check` commands of [Appendix A](#appendix-a-checking-the-specification) are part of that module, but not of the specification: they only test it.
 
 The model is presented layer by layer. Each section has the same three parts:
 
@@ -913,38 +915,6 @@ By construction:
 
 - Subdebate members are nodes (the type of `members`).
 
-### Exploring the model
-
-Commands ask the Alloy Analyzer for example models, or for counterexamples to a claim, within a bounded scope. Since all entities extend `Entity`, a scope for `Entity` bounds the number of entities altogether; it is given separately from the scope for values.
-
-```alloy
--- A reconstructed argument whose premise-conclusion structure has an
--- intermediate conclusion.
-run multiStepExample {
-  some a: Argument | some intermediateConclusionsOf[a]
-} for 4 but 16 Entity
-
--- A well-formed model with a cyclic argument (a warning, see Diagnostics).
-run cyclicExample {
-  some a: Argument | cyclicInferences[a]
-} for 4 but 16 Entity
-
--- Subdebate nesting is acyclic. Expect no counterexample.
-check nestingIsAcyclic {
-  no g, h: Subdebate | nestedIn[g, h] and nestedIn[h, g]
-} for 6 but 24 Entity
-
--- An argument attacks another argument, and the attack is anchored.
-run anchoredArgumentAttack {
-  some r: Attack | r.source + r.target in Argument and anchored[r]
-} for 5 but 20 Entity
-
--- An implicit support between two arguments.
-run implicitArgumentSupport {
-  some implicitSupports & Argument -> Argument
-} for 5 but 20 Entity
-```
-
 ## From Syntax to Model
 
 This section specifies the *mapping* from concrete syntax to the model: for every syntactically well-formed document, the model it denotes. The rules are stated construct by construct. Implementations typically realize them as a transformer over the parse tree.
@@ -1237,4 +1207,59 @@ pred unanchoredRelation[r: Support + Attack] {
 pred implicitRelation[n: Node] {
   some n.(implicitSupports + implicitAttacks)
 }
+```
+
+## Appendix A: Checking the specification
+
+This appendix is non-normative. Its Alloy commands do not add to the specification; they test it.
+
+### Running the Alloy module
+
+To check the module, extract the Alloy blocks into a single file from the repository root:
+
+```sh
+awk '/^```alloy$/ { f = 1; next } /^```$/ { f = 0 } f' \
+  rfcs/0001-argdown-language-definition.md > argdown.als
+```
+
+Open `argdown.als` in the [Alloy Analyzer](https://alloytools.org) 6 and choose *Execute → Execute All*, or run all commands from the command line:
+
+```sh
+alloy exec -s glucose argdown.als
+```
+
+`alloy` is the command-line launcher of the Analyzer, as installed for example by Homebrew (`brew install alloy-analyzer`); without it, run `java -jar org.alloytools.alloy.dist.jar` instead. `-s glucose` selects the native Glucose SAT solver, which is much faster here than the default, SAT4J.
+
+The expected outcome is: every `check` finds no counterexample, and every `run` finds an instance.
+
+### Exploring the model
+
+Commands ask the Alloy Analyzer for example models, or for counterexamples to a claim, within a bounded scope. Since all entities extend `Entity`, a scope for `Entity` bounds the number of entities altogether; it is given separately from the scope for values.
+
+```alloy
+-- A reconstructed argument whose premise-conclusion structure has an
+-- intermediate conclusion.
+run multiStepExample {
+  some a: Argument | some intermediateConclusionsOf[a]
+} for 4 but 16 Entity
+
+-- A well-formed model with a cyclic argument (a warning, see Diagnostics).
+run cyclicExample {
+  some a: Argument | cyclicInferences[a]
+} for 4 but 16 Entity
+
+-- Subdebate nesting is acyclic. Expect no counterexample.
+check nestingIsAcyclic {
+  no g, h: Subdebate | nestedIn[g, h] and nestedIn[h, g]
+} for 6 but 24 Entity
+
+-- An argument attacks another argument, and the attack is anchored.
+run anchoredArgumentAttack {
+  some r: Attack | r.source + r.target in Argument and anchored[r]
+} for 5 but 20 Entity
+
+-- An implicit support between two arguments.
+run implicitArgumentSupport {
+  some implicitSupports & Argument -> Argument
+} for 5 but 20 Entity
 ```
