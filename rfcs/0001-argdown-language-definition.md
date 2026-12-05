@@ -327,7 +327,7 @@ Escapes work in a spec as in inline text (see [Escapes](#lexical-layer)). In a s
 
 The spec of this inference is the text "modus ponens from @1 and @2, written {MP} in @1's source", with two PCS statement references, to (1) and (2). The data `{logic: propositional}` belong to the inference.
 
-**Relations.** Relations may be attached to PCS statements; their parent is the statement, not the argument. An inference may be followed by indented incoming undercuts (`<_` or `_`), whose target is that inference. No other relations may be indented beneath an inference: an inference is never the source of a relation, and only undercuts target inferences.
+**Relations.** Relations may be attached to PCS statements; their parent is the statement, not the argument. An inference may be followed by indented incoming undercuts (`<_` or `_`), whose target is the argument of the reconstruction. No other relations may be indented beneath an inference: an inference is never the source or the target of a relation.
 
 ```argdown
 <A>
@@ -339,7 +339,7 @@ The spec of this inference is the text "modus ponens from @1 and @2, written {MP
 (3) s3
 ```
 
-Here argument B undercuts the inference from (1) and (2) to (3). As a shorthand, an undercut of an inference may also be written beneath the inference's conclusion, the statement directly after the inference. This is convenient when the conclusion carries other relations as well. The following is equivalent to the example above:
+Here argument B undercuts argument A (see [From Syntax to Model](#arguments-and-inferences)). An undercut beneath an inference may also be written beneath the inference's conclusion, the statement directly after the inference. This is convenient when the conclusion carries other relations as well. The following is equivalent to the example above:
 
 ```argdown
 <A>
@@ -351,7 +351,7 @@ Here argument B undercuts the inference from (1) and (2) to (3). As a shorthand,
   <_ <B>
 ```
 
-An incoming undercut beneath a conclusion thus targets the inference, never the statement. Beneath any other PCS statement, it is an error (see [Syntactic constraints](#syntactic-constraints)).
+An incoming undercut beneath a conclusion thus targets the argument, never the statement. Beneath any other PCS statement, it is an error (see [Syntactic constraints](#syntactic-constraints)).
 
 How an inference's premises and conclusion are determined is specified in [From Syntax to Model](#arguments-and-inferences).
 
@@ -390,7 +390,7 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | Constraint | Severity | Resolution |
 |---|---|---|
 | **PCS labels are unique.** No two statements in the same reconstruction have the same PCS label. | error | — |
-| **Undercuts do not target statements.** Every undercut targets an argument or an inference. So an incoming undercut (`<_` or `_`) is indented beneath an argument, an inference or the conclusion of an inference (where it targets that inference), never beneath any other statement; an outgoing undercut (`_>`) has an argument as its child; and in a relation line, the target of an undercut (`y` in `x _> y`, `x` in `x <_ y`) is an argument reference. | error | — |
+| **Undercuts do not target statements.** Every undercut targets an argument. So an incoming undercut (`<_` or `_`) is indented beneath an argument, an inference or the conclusion of an inference (where it targets the argument of the reconstruction), never beneath any other statement; an outgoing undercut (`_>`) has an argument as its child; and in a relation line, the target of an undercut (`y` in `x _> y`, `x` in `x <_ y`) is an argument reference. | error | — |
 | **Logical relations relate statements.** Both sides of `><` and `==`, in a relation tree or a relation line, are statements. | error | — |
 | **N-ary members are distinct.** No statement title occurs more than once in an n-ary line. | error | — |
 | **PCS statement references point backwards.** Every PCS statement reference `@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
@@ -780,19 +780,19 @@ fact logicalArity {
 
 #### Signatures
 
-A dialectical relation is a directed edge from a node to a node or, for undercuts, to an inference. Again, the `type` is the subsignature.
+A dialectical relation is a directed edge from a node to a node. Again, the `type` is the subsignature.
 
-An undercut targets either an argument as a whole or one of its inferences. Undercutting an inference is the more specific claim. Since inferences are shared entities, an undercut of an inference counts against every argument that uses it. A sketched argument has no inferences, so it can only be undercut as a whole.
+Supports and attacks may target any node. An undercut always targets an argument as a whole, whether it is reconstructed or sketched.
 
 ```alloy
 abstract sig DialecticalRelation extends Entity {
   source: one Node,
-  target: one Node + Inference
+  target: one Node
 }
 
 sig Support  extends DialecticalRelation {}
 sig Attack   extends DialecticalRelation {}
-sig Undercut extends DialecticalRelation {}  -- targets an argument or an inference
+sig Undercut extends DialecticalRelation {}  -- targets an argument
 ```
 
 #### Derivations
@@ -801,13 +801,6 @@ sig Undercut extends DialecticalRelation {}  -- targets an argument or an infere
 -- Two dialectical relations have the same type.
 pred sameDialecticalType[r1, r2: DialecticalRelation] {
   (r1 + r2) in Support or (r1 + r2) in Attack or (r1 + r2) in Undercut
-}
-
--- n undercuts argument a: directly, or by undercutting one of a's
--- inferences.
-fun undercutsArgument: Node -> Argument {
-  { n: Node, a: Argument | some u: Undercut |
-      u.source = n and (u.target = a or u.target in a.inferences) }
 }
 ```
 
@@ -854,11 +847,9 @@ fun inheritedAttacks: Node -> Node {
 #### Constraints
 
 ```alloy
--- Supports and attacks target nodes. Undercuts target arguments or
--- inferences.
+-- Undercuts target arguments. Supports and attacks may target any node.
 fact relationTargets {
-  (Support + Attack).target in Node
-  Undercut.target in Argument + Inference
+  Undercut.target in Argument
 }
 
 -- No dialectical relation connects a statement to itself.
@@ -1028,7 +1019,7 @@ Each binary symbol yields one relation between two elements. In a relation tree,
 | `+>` | `Support` | parent → child | `x` → `y` |
 | `<-`, `-` | `Attack` | child → parent | `y` → `x` |
 | `->` | `Attack` | parent → child | `x` → `y` |
-| `<_`, `_` | `Undercut` | child → parent; beneath an inference or its conclusion: child → inference | `y` → `x` |
+| `<_`, `_` | `Undercut` | child → parent; beneath an inference or its conclusion: child → the reconstruction's argument | `y` → `x` |
 | `_>` | `Undercut` | parent → child | `x` → `y` |
 | `><` | `Contradictory` | members: parent, child | members: `x`, `y` |
 | `==` | `Equivalent` | members: parent, child | members: `x`, `y` |
@@ -1056,7 +1047,7 @@ Each occurrence of a binary symbol, and each n-ary line, yields a new relation e
 - Otherwise, its premises are the statements between the previous inference (or the start of the reconstruction) and this inference, together with the conclusion of the previous inference, if any.
 - The inference spec, if present, and the entries of its `Data` are properties of the inference.
 
-**Undercuts of inferences.** Each incoming undercut indented beneath an inference, or beneath the conclusion of an inference, denotes an `Undercut` whose source is the element on its line and whose target is the inference. Its children are mapped as in a relation tree.
+**Undercuts beneath inferences.** Each incoming undercut indented beneath an inference, or beneath the conclusion of an inference, denotes an `Undercut` whose source is the element on its line and whose target is the argument the reconstruction denotes. The inference is not recorded: placing the undercut beneath it shows the reader which step it is meant to challenge, but the undercut targets the argument as a whole. Its children are mapped as in a relation tree.
 
 The argument's `inferences` are the inferences of the reconstruction. The main conclusion is not stored: it is derived as the argument's single final conclusion (see the [inferential layer](#inferential-layer)). In a reconstruction without PCS statement references, this is the last statement.
 
@@ -1295,7 +1286,7 @@ Several reconstructions of the same argument are an error in 2.x and a warning h
 
 ### What 2.x accepts and RFC 0001 rejects
 
-**Undercuts of statements.** 2.x accepts an undercut beneath any statement. Beneath a statement outside a reconstruction, and beneath a premise before the first inference, it undercuts the statement. Beneath a later premise, it undercuts the inference *before* that premise, which is rarely what the author meant. RFC 0001 makes both an error: an undercut targets an argument or an inference (see [Syntactic constraints](#syntactic-constraints)). Beneath a conclusion, both versions undercut the inference that leads to it.
+**Undercuts of statements.** 2.x accepts an undercut beneath any statement. Beneath a statement outside a reconstruction, and beneath a premise before the first inference, it undercuts the statement. Beneath a later premise, it undercuts the inference *before* that premise, which is rarely what the author meant. RFC 0001 makes both an error: an undercut targets an argument (see [Syntactic constraints](#syntactic-constraints)). Beneath a conclusion, both versions accept the undercut, but they read it differently (see [Same source, different reading](#same-source-different-reading)).
 
 ### Same source, different reading
 
@@ -1305,6 +1296,7 @@ Several reconstructions of the same argument are an error in 2.x and a warning h
 | `@include(file)` | replaced anywhere, by the file's text as is | replaced only on a line of its own; the included file's front matter is dropped |
 | `.~.`, `:v:` and other shortcodes | replaced by a symbol (`¬`, `∨`) in the model | plain text in the model; a renderer may replace them |
 | `(P1)` at the start of a continuation line | text | a PCS statement |
+| an incoming undercut (`<_`, `_`) beneath an inference or its conclusion | undercuts that inference | undercuts the argument of the reconstruction as a whole |
 | inference text, as in `-- Modus ponens, Modus tollens --` | a comma-separated list of rule names, with inline markup | one plain-text spec; `@1` refers to statement (1) |
 
 ### Model
@@ -1313,7 +1305,7 @@ The 2.x model groups statements into *equivalence classes* by title and adjusts 
 
 - **Repeated definitions.** In 2.x, all definitions of `[T]` belong to one equivalence class: the map shows one node, the *last* definition supplies its text (unless one is marked `isCanonical`), and data and tags of all occurrences are merged. In RFC 0001, each definition is a statement of its own, linked to the first by an `equivalent` relation; references denote the *first* definition, each statement keeps its own data and tags, and `duplicateLabel` warns about the shared label.
 - **Repeated argument definitions.** In 2.x the last gist is shown; in RFC 0001 the first gist counts, and later ones raise a warning.
-- **Relations of reconstructed arguments.** 2.x moves the outgoing relations of a reconstructed argument to its main conclusion, and an undercut of the argument to its last inference. RFC 0001 keeps them as written: the argument is the source, and the undercut targets the argument as a whole.
+- **Relations of reconstructed arguments.** 2.x moves the outgoing relations of a reconstructed argument to its main conclusion, and an undercut of the argument to its last inference. RFC 0001 keeps them as written: the argument is the source, and the undercut targets the argument as a whole. More generally, 2.x undercuts target inferences, while in RFC 0001 they always target arguments.
 - **Derived relations.** The 2.x map draws a support between two arguments when the conclusion of one is a premise of the other, and moves a statement's relations onto the arguments that contain it, if the statement is not drawn itself. In RFC 0001, the first are *implicit relations* (see [Anchoring](#anchoring)), and the second are *inherited relations* (see the [dialectical layer](#dialectical-layer)). Both are derived, not asserted, and a tool may draw them. 2.x also moves a statement's undercuts onto the arguments that conclude it; RFC 0001 does not inherit undercuts.
 - **Strict mode.** The 2.x `strict` mode reads a support between statements as entailment and an attack as contrariety. RFC 0001 has no such mode: contrariety is written `[A] ! [B]`, and a support between statements remains a support.
 - **Sections.** In 2.x, each node belongs to exactly one section, by default the one of its first definition. In RFC 0001, a subdebate contains every node that occurs under its heading, so subdebates may overlap.
