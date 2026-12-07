@@ -44,7 +44,7 @@ const dismiss = () => {
   <div v-if="visible" ref="el" class="feedback-banner">
     <p class="text">
       <strong>Argdown 3.0:</strong> The proposed Argdown Language Definition
-      (RFC&nbsp;0001) is open for feedback.
+      (RFC&nbsp;0001) is open for feedback (until Dec 31, 2026).
       <a :href="DISCUSSION_URL" target="_blank" rel="noopener"
         >Join the discussion&nbsp;→</a
       >
