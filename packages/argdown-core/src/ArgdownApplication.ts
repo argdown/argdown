@@ -286,7 +286,7 @@ export class ArgdownApplication {
   run(request: IArgdownRequest, response?: IArgdownResponse): IArgdownResponse {
     let processorsToRun: string[] = [];
     this.logger.setLevel("error");
-    const resp: IArgdownResponse = response || <IArgdownResponse>{};
+    const resp: IArgdownResponse = response || {};
     let req: IArgdownRequest = request;
 
     if (req) {

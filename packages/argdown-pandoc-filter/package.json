@@ -47,17 +47,17 @@
   "license": "MIT",
   "devDependencies": {
     "@argdown/image-export": "workspace:^",
-    "@types/chai": "^5.2.2",
+    "@types/chai": "^5.2.3",
     "@types/chai-fs": "^2.0.5",
     "@types/lodash.defaultsdeep": "^4.6.9",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^22.15.24",
-    "chai": "^4.3.10",
+    "@types/node": "^22.20.7",
+    "chai": "^4.5.0",
     "chai-fs": "^2.0.0",
     "cross-env": "^7.0.3",
-    "mocha": "^11.5.0",
+    "mocha": "^11.8.0",
     "mocha-chai-snapshot": "^1.0.0",
-    "rimraf": "^6.0.1",
+    "rimraf": "^6.1.4",
     "typescript": "5.9.3"
   },
   "dependencies": {

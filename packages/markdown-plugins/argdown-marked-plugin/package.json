@@ -40,20 +40,20 @@
   "license": "MIT",
   "devDependencies": {
     "@argdown/web-components": "workspace:^",
-    "@types/chai": "^5.2.2",
+    "@types/chai": "^5.2.3",
     "@types/lodash.defaultsdeep": "^4.6.9",
     "@types/marked": "^6.0.0",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^22.15.24",
-    "chai": "^4.3.10",
-    "mocha": "^11.1.0",
+    "@types/node": "^22.20.7",
+    "chai": "^4.5.0",
+    "mocha": "^11.8.0",
     "typescript": "5.9.3",
-    "vite": "^7.3.3"
+    "vite": "^8.4.1"
   },
   "dependencies": {
     "@argdown/core": "workspace:^",
     "lodash.defaultsdeep": "^4.6.1",
-    "marked": "^15.0.7"
+    "marked": "^15.0.12"
   },
   "browserslist": [
     "last 2 Chrome versions"

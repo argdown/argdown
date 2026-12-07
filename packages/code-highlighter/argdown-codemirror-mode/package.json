@@ -22,7 +22,7 @@
   },
   "homepage": "https://github.com/argdown/argdown",
   "devDependencies": {
-    "codemirror": "^5.25.0"
+    "codemirror": "^5.65.21"
   },
   "engines": {
     "node": ">= 22.11.0"
