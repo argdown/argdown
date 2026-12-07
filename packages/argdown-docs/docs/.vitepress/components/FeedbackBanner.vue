@@ -32,10 +32,9 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect());
 
 const dismiss = () => {
-  localStorage.setItem(STORAGE_KEY, "1");
+  localStorage.setItem(STORAGE_KEY, "true");
   observer?.disconnect();
   visible.value = false;
-  document.documentElement.classList.add("feedback-banner-dismissed");
   document.documentElement.style.removeProperty("--vp-layout-top-height");
 };
 </script>
@@ -105,18 +104,5 @@ const dismiss = () => {
 
 .close:hover {
   background: rgba(255, 255, 255, 0.2);
-}
-</style>
-
-<style>
-/* Reserve room for the banner before it is mounted and measured, so the
-   page does not jump. Readers who dismissed it get the class from a head
-   script in config.mts, before the first paint. */
-html:not(.feedback-banner-dismissed) {
-  --vp-layout-top-height: 36px;
-}
-
-html.feedback-banner-dismissed .feedback-banner {
-  display: none;
 }
 </style>
