@@ -16,9 +16,9 @@ The Argdown model (RFC 0001) gives logical relations an intended reading, but no
 
 Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. Classical semantics thus assumes that every inference in the model is valid.
 
-Positions are entities and are stored with the model. Everything else defined here is, like anchoring, derived and never stored. The Alloy blocks of this document extend the Alloy module of RFC 0001 and use its names; [Appendix A](#appendix-a-checking-the-specification) explains how to run them together and holds the commands that test them.
+Positions are entities and are stored with the model. Everything else defined here is, like anchoring, derived and never stored. The Alloy blocks of this document extend the Alloy module of RFC 0001 and use its names; [Appendix A: Checking the specification](#appendix-a-checking-the-specification) explains how to run them together and holds the commands that test them.
 
-## Valuations
+## 1 Valuations
 
 A *valuation* assigns a truth value to every statement. Valuations are not entities: they do not extend `Entity`, carry no metadata and are never stored. They serve only to state the semantics. A valuation is identified with the statements it makes true, so no two valuations make the same statements true. An instance of the extended Alloy module is therefore a model together with some valuations; only its entities belong to the model. The same holds for the theories below.
 
@@ -61,7 +61,7 @@ pred satisfiesInference[v: Valuation, i: Inference] {
 }
 ```
 
-## Theories
+## 2 Theories
 
 Two sets of constraints are used:
 
@@ -83,7 +83,7 @@ pred satisfies[v: Valuation, t: Theory] {
 
 *T_L* translates `equivalent`, `contradictory` and `exclusive` into clauses with two literals. If, in addition, every `exhaustive` relation has exactly two members, *T_L* is a 2-SAT problem: its consistency and its entailments between pairs of statements can be decided in polynomial time. Otherwise, *T_L*, like *T_D*, is a general SAT problem.
 
-## Consistency and entailment
+## 3 Consistency and entailment
 
 A theory *T* is **consistent** if some valuation satisfies it. *T* **entails** a formula φ, written *T* ⊨ φ, if every valuation that satisfies *T* also satisfies φ. A debate is consistent if its debate theory is.
 
@@ -94,7 +94,7 @@ pred consistent[t: Theory] {
 }
 ```
 
-## Relations between statements
+## 4 Relations between statements
 
 A theory constrains which truth values two statements can take together. For example, if the debate contains the inference from *A* to *B*, no valuation that satisfies *T_D* makes *A* true and *B* false, even if no logical relation links *A* and *B*. Classical anchoring, defined below, needs two such relations. Under a theory *T*,
 
@@ -119,14 +119,14 @@ pred classicallyContrary[t: Theory, s1, s2: Statement] {
 }
 ```
 
-## Classical anchoring
+## 5 Classical anchoring
 
-Classical anchoring is the anchoring of RFC 0001 with logical facts read classically. It keeps what nodes give and assume, and changes only the facts a relation can be anchored in. Relative to a theory *T*, where *n1* gives *c* and *n2* assumes *p*,
+Classical anchoring is the anchoring of RFC 0001 (§3.6) with logical facts read classically. It keeps what nodes give and assume, and changes only the facts a relation can be anchored in. Relative to a theory *T*, where *n1* gives *c* and *n2* assumes *p*,
 
 - a support from *n1* to *n2* is anchored in the fact that *c* implies *p* under *T*,
 - an attack from *n1* to *n2* is anchored in the fact that *c* and *p* are contrary under *T*.
 
-The direction matters for supports: what the source gives must imply what the target assumes, not the other way round. As in RFC 0001, a support or attack between two distinct nodes is anchored if it is anchored in some such fact, and reconciliation, with its four statuses, applies unchanged.
+The direction matters for supports: what the source gives must imply what the target assumes, not the other way round. As in RFC 0001 (§3.6.1), a support or attack between two distinct nodes is anchored if it is anchored in some such fact, and reconciliation (RFC 0001, §3.6.2), with its four statuses, applies unchanged.
 
 ```alloy
 -- The classical facts a support from n1 to n2 is anchored in, relative
@@ -156,12 +156,12 @@ fun classicallyAnchoredAttacks[t: Theory]: Node -> Node {
 
 Classical anchoring is normally taken relative to the debate theory, which assumes that all inferences are valid. Relative to the logical theory, it does not depend on that assumption. Relative to *T_D*, two consequences follow:
 
-- **Classical anchoring extends anchoring.** Every relation that is anchored is also classically anchored, because the equivalence and conflict of RFC 0001 are classically sound: equivalent statements imply each other, and conflicting statements are contrary.
+- **Classical anchoring extends anchoring.** Every relation that is anchored is also classically anchored, because the equivalence and conflict of RFC 0001 (§3.4.2) are classically sound: equivalent statements imply each other, and conflicting statements are contrary.
 - **Anchoring is relative to the whole debate.** A relation can be anchored through the inferences of any argument. In particular, an argument's own inferences anchor supports between its steps: if one of its inferences has the single premise *A* and the conclusion *B*, a support from *A* to *B* is classically anchored, and implicit unless asserted.
 
 Classical anchoring is informative only if the theory is consistent. An inconsistent theory entails every formula, so every support and every attack would be anchored. Relative to an inconsistent theory, classical anchoring is therefore not used, and the diagnostic `inconsistentLogicalTheory` or `inconsistentDebateTheory` is reported instead.
 
-## Positions
+## 6 Positions
 
 A *position* is the stance of a proponent towards some statements of the debate: the statements it accepts and those it rejects. A position is partial. It need not take a stand on every statement, and it does not accept or reject a statement it is silent about. Unlike valuations, positions are entities: they are given, not derived, have a label, typically the name of the proponent, and may carry metadata.
 
@@ -226,11 +226,11 @@ pred compatible[t: Theory, q1, q2: Position] {
 
 An incoherent position is closed in a trivial sense, since no valuation extends it. Closure is therefore informative only for coherent positions. Relative to an inconsistent theory, every position is incoherent.
 
-Where positions come from is left open (see [Unresolved questions](#unresolved-questions)).
+Where positions come from is left open (see [§9 Unresolved questions](#9-unresolved-questions)).
 
-## Diagnostics
+## 7 Diagnostics
 
-These diagnostics follow the conventions of RFC 0001.
+These diagnostics follow the conventions of RFC 0001 (§5).
 
 | Check | Severity | Flags |
 |---|---|---|
@@ -266,15 +266,15 @@ pred incoherentPosition[q: Position] {
 
 If *T_L* is inconsistent, so is *T_D*, every reconstructed argument has inconsistent premises and every position is incoherent; a tool MAY then report only `inconsistentLogicalTheory`. Likewise, if *T_D* is inconsistent, a tool MAY report only `inconsistentDebateTheory` instead of `incoherentPosition`.
 
-Several diagnostics of RFC 0001 detect special cases of these checks without SAT solving: `equivalentAndContradictory` and `selfConflictingStatement` (an inconsistent or restrictive logical theory), and `conflictingPremises` and `premiseConflictsWithConclusion` (inconsistent premises).
+Several diagnostics of RFC 0001 (§5) detect special cases of these checks without SAT solving: `equivalentAndContradictory` and `selfConflictingStatement` (an inconsistent or restrictive logical theory), and `conflictingPremises` and `premiseConflictsWithConclusion` (inconsistent premises).
 
-## Limitations
+## 8 Limitations
 
 - **Defeasible inferences** are not covered. Every inference is read as valid.
 - **Reasoning under inconsistency** is not covered. Once a theory is inconsistent, it entails everything; maximal consistent subsets or a paraconsistent semantics could be added later.
 - **Linked anchoring**, where a statement anchors a relation only together with other statements, is not covered.
 
-## Unresolved questions
+## 9 Unresolved questions
 
 - **Source of positions.** It is open whether positions are written in Argdown documents at all, or loaded separately, for example from survey data, annotations or model outputs, and added to a model built from a document. If they are written in documents, they need a notation, such as a block that names a proponent and lists the statements it accepts and rejects.
 - **Positions on arguments.** A proponent may accept or reject an argument as a whole, or one of its inferences. Positions here range over statements only.
@@ -283,9 +283,9 @@ Several diagnostics of RFC 0001 detect special cases of these checks without SAT
 
 This appendix is non-normative. Its Alloy commands, and the predicate `allValuations` they use, do not add to the specification; they test it.
 
-### Running the Alloy module
+### A.1 Running the Alloy module
 
-The Alloy blocks of RFC 0001, followed by those of this document, form one Alloy module. Run it as described in Appendix B of RFC 0001, but extract the blocks of both documents:
+The Alloy blocks of RFC 0001, followed by those of this document, form one Alloy module. Run it as described in RFC 0001, §B.1, but extract the blocks of both documents:
 
 ```sh
 awk '/^```alloy$/ { f = 1; next } /^```$/ { f = 0 } f' \
@@ -295,7 +295,7 @@ awk '/^```alloy$/ { f = 1; next } /^```$/ { f = 0 } f' \
 
 The order of the files matters only for readability; Alloy resolves names regardless of order. The expected outcome is again: every `check` finds no counterexample, and every `run` finds an instance. This covers the commands of RFC 0001 as well.
 
-### Complete valuations
+### A.2 Complete valuations
 
 Entailment quantifies over all valuations, but an Alloy instance contains only some of them. The definitions above are therefore correct only in instances that contain every valuation. The following predicate states this: if there is one valuation, and flipping any single statement in any valuation yields another valuation, then every assignment of truth values is a valuation.
 
@@ -310,9 +310,9 @@ pred allValuations {
 
 It is not a fact, because it would force 2^*n* valuations for *n* statements on every command. Commands that use entailment, consistency or the diagnostics assume it explicitly.
 
-### Exploring classical semantics
+### A.3 Exploring classical semantics
 
-The first two checks confirm that the equivalence and conflict of RFC 0001 are classically sound. They do not need `allValuations`: a counterexample would be a single valuation that satisfies *T_L* but violates a derived equivalence or conflict.
+The first two checks confirm that the equivalence and conflict of RFC 0001 (§3.4.2) are classically sound. They do not need `allValuations`: a counterexample would be a single valuation that satisfies *T_L* but violates a derived equivalence or conflict.
 
 ```alloy
 -- Equivalence, as derived in RFC 0001, is classically sound.
