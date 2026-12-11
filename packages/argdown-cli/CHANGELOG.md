@@ -1,3 +1,11 @@
+## 2.0.1
+### Patch Changes
+
+- write status messages to stderr when exporting with --stdout (#668)
+- Updated dependencies
+  - @argdown/core@2.0.3
+  - @argdown/node@2.0.4
+  - @argdown/markdown-it-plugin@2.0.1
 ## 2.0.0
 
 ### Major Changes

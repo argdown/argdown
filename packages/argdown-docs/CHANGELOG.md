@@ -1,5 +1,10 @@
 # @argdown/docs
 
+## 2.0.2
+### Patch Changes
+
+- 657dfb3: add github link to header
+
 ## 2.0.1
 
 ### Patch Changes
