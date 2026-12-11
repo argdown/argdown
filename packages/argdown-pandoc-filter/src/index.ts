@@ -107,6 +107,7 @@ void stdio(async (ele, _format, meta) => {
           );
           webComponentCount++;
           const response = await argdown.runAsync(request);
+          throwOnParserErrors(response);
           return RawBlock("html", response.webComponent || "");
         }
         case "inline": {
@@ -118,6 +119,7 @@ void stdio(async (ele, _format, meta) => {
             config
           );
           const response = await argdown.runAsync(request);
+          throwOnParserErrors(response);
           settings.caption =
             request.webComponent?.figureCaption || settings.caption;
           const inlineImage = getInlineImage(response, settings.format!);
@@ -140,6 +142,7 @@ void stdio(async (ele, _format, meta) => {
             config
           );
           const response = await argdown.runAsync(request);
+          throwOnParserErrors(response);
           settings.caption =
             request.webComponent?.figureCaption || settings.caption;
           return getPandocImage(settings, response.outputPath!, id);
@@ -181,6 +184,22 @@ void stdio(async (ele, _format, meta) => {
   }
   return;
 });
+const throwOnParserErrors = (response: IArgdownResponse) => {
+  const errors = response.parserErrors;
+  if (errors && errors.length > 0) {
+    const details = errors
+      .map(
+        (e: any) =>
+          `At ${e.token?.startLine ?? e.line ?? "?"}:${
+            e.token?.startColumn ?? e.column ?? "?"
+          }: ${e.message}`
+      )
+      .join("\n");
+    throw new Error(
+      `Argdown syntax errors in argdown-map block: ${errors.length}\n${details}`
+    );
+  }
+};
 const getInlineImage = (
   response: IArgdownResponse,
   format: "svg" | "png" | "jpg" | "webp"
