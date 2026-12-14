@@ -1,6 +1,6 @@
 {
   "name": "@argdown/remark-plugin",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Turns Argdown code fences into svg argument maps",
   "main": "dist/argdown-remark-plugin.js",
   "files": [

@@ -1,6 +1,6 @@
 {
   "name": "@argdown/markdown-it-plugin",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Turns Argdown code fences into svg argument maps",
   "type": "module",
   "main": "./dist/argdown-markdown-it-plugin.js",
