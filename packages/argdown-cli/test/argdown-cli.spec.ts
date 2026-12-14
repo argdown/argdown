@@ -33,7 +33,8 @@ describe("argdown-cli", function () {
       "node " + filePathToCli + " map -f dot " + filePath + " --stdout";
     const cb: IExecCallback = (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     };
@@ -46,7 +47,8 @@ describe("argdown-cli", function () {
       "node " + filePathToCli + " map -f graphml " + filePath + " --stdout";
     const cb: IExecCallback = (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     };
@@ -58,7 +60,8 @@ describe("argdown-cli", function () {
     const cmd = "node " + filePathToCli + " html " + filePath + " --stdout";
     return execPromise(cmd, (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     });
@@ -70,7 +73,8 @@ describe("argdown-cli", function () {
       "node " + filePathToCli + " web-component " + filePath + " --stdout";
     return execPromise(cmd, (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     });
@@ -81,9 +85,9 @@ describe("argdown-cli", function () {
     const cmd = "node " + filePathToCli + " json " + filePath + " --stdout";
     return execPromise(cmd, (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
-      expect(stdout).to.not.equal("");
-      expect(stdout).to.not.equal(null);
+      // status messages go to stderr, so stdout stays valid json
+      expect(stderr).to.contain("Successfully");
+      expect(() => JSON.parse(stdout)).to.not.throw();
     });
   });
   it("can create markdown output", () => {
@@ -92,7 +96,8 @@ describe("argdown-cli", function () {
     const cmd = "node " + filePathToCli + " markdown " + filePath + " --stdout";
     return execPromise(cmd, (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     });
@@ -105,7 +110,8 @@ describe("argdown-cli", function () {
       "node " + filePathToCli + " map -f png " + filePath + " --stdout";
     return execPromise(cmd, (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     });
@@ -118,7 +124,8 @@ describe("argdown-cli", function () {
       "node " + filePathToCli + " map -f jpg " + filePath + " --stdout";
     return execPromise(cmd, (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     });
@@ -131,7 +138,8 @@ describe("argdown-cli", function () {
       "node " + filePathToCli + " map -f webp " + filePath + " --stdout";
     return execPromise(cmd, (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     });
@@ -143,7 +151,8 @@ describe("argdown-cli", function () {
       "node " + filePathToCli + " --stdout --config " + filePathToConfig;
     return execPromise(cmd, (error, stdout, stderr) => {
       expect(error).to.equal(null);
-      expect(stderr).to.equal("");
+      // status messages go to stderr so that stdout only carries the export
+      expect(stderr).to.contain("Successfully");
       expect(stdout).to.not.equal("");
       expect(stdout).to.not.equal(null);
     });

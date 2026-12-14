@@ -11,6 +11,7 @@ if (inBrowser) {
 
 // Vue Components
 import ArgdownCheatSheet from "../components/ArgdownCheatSheet.vue";
+import FeedbackBanner from "../components/FeedbackBanner.vue";
 
 // Styles
 import "./style.css";
@@ -21,6 +22,7 @@ export default {
   Layout: () => {
     return h(DefaultTheme.Layout, null, {
       // https://vitepress.dev/guide/extending-default-theme#layout-slots
+      "layout-top": () => h(FeedbackBanner)
     });
   },
 

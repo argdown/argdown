@@ -6,7 +6,7 @@ import {
   argdown as defaultArgdownApplication,
   init
 } from "@argdown/core";
-import MarkdownIt from "markdown-it";
+import type MarkdownIt from "markdown-it";
 import Token from "markdown-it/lib/token.mjs";
 import defaultsDeep from "lodash.defaultsdeep";
 

@@ -1,4 +1,16 @@
 # Release Notes 2026
+
+## 2.0.1
+### Patch Changes
+
+- publish the extension to the VS Code Marketplace as "Argdown 2.0" (#621); update dependencies (#678)
+- Updated dependencies
+- Updated dependencies [e877bfd]
+  - @argdown/core@2.0.3
+  - @argdown/map-views@2.0.1
+  - @argdown/web-components@2.0.4
+  - @argdown/markdown-it-plugin@2.0.1
+  - @argdown/language-server@2.0.1
 ## v2.0.x (April 2026)
 
 More than 10 years ago, [Christian Voigt](https://github.com/christianvoigt) presented his idea of "a simple

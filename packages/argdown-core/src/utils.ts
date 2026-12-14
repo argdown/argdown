@@ -558,9 +558,7 @@ export const mergeDefaults = (
   return settings;
 };
 type DefaultSettingValue<T> =
-  | DefaultSettings<T>
-  | T
-  | { merge: (incoming: any) => DefaultSettingValue<T> };
+  DefaultSettings<T> | T | { merge: (incoming: any) => DefaultSettingValue<T> };
 export type DefaultSettings<T> = { [K in keyof T]: DefaultSettingValue<T[K]> };
 /**
  * Sanitization methods for config settings.

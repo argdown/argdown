@@ -1,3 +1,7 @@
+## 2.0.1
+### Patch Changes
+
+- e877bfd: npx executable
 ## 2.0.0
 
 ### Major Changes

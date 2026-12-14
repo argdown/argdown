@@ -367,7 +367,7 @@ export interface IEquivalenceClass
 }
 export namespace IEquivalenceClass {
   export const create = (title: string): IEquivalenceClass => {
-    return <IEquivalenceClass>{
+    return {
       type: ArgdownTypes.EQUIVALENCE_CLASS,
       title,
       relations: [],

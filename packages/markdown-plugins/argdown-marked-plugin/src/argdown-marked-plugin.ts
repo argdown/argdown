@@ -49,7 +49,7 @@ export const addArgdownSupportToMarked = (
     const response = defaultArgdownApplication.run(request);
     return response.webComponent;
   };
-  const tempCode = renderer.code.bind(renderer as any);
+  const tempCode = renderer.code.bind(renderer);
   renderer.code = (token: Tokens.Code) => {
     const { text, lang } = token;
 
