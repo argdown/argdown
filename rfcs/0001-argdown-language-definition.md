@@ -478,6 +478,7 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | **Logical relations relate statements.** Both sides of `><` and `==`, in a relation tree or a relation line, are statements. | error | — |
 | **N-ary members are distinct.** No statement title occurs more than once in an n-ary line. | error | — |
 | **PCS statement references point backwards.** Every PCS statement reference `@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
+| **Premises are used.** Every PCS statement that is not the conclusion of an inference is a premise of at least one inference in the same reconstruction (see [§4.4 Arguments and inferences](#44-arguments-and-inferences)). | warning, for each unused statement | The statement is mapped as usual, but it is not a premise of the argument. |
 | **Arguments are defined once.** No argument title has more than one `ArgumentDef`. | warning, for each later definition | The first definition determines the gist; later gists are ignored. |
 | **Arguments are reconstructed once.** No argument title heads more than one reconstruction. | warning, for each later reconstruction | The first reconstruction determines the argument's inferences; later ones contribute none. |
 | **Indentation is consistent.** The child lines of a block do not mix tabs and spaces in their indentation. | warning, for each block | Each tab counts as one space (see Indentation in [§2.1 Lexical layer](#21-lexical-layer)). |
@@ -511,7 +512,16 @@ Each of the following snippets violates one error constraint, in the order of th
 (2) Q
 ```
 
-The following snippet is well-formed but raises both warnings. `<Climate>` keeps the first gist and the inference of the first reconstruction; the second reconstruction still yields its statements.
+The following snippet is well-formed but raises a warning for (P2), which the inference does not reference. The argument's only premise is (P1).
+
+```argdown
+(P1) P
+(P2) If P then C
+-- by modus ponens from @P1 --
+(C1) C
+```
+
+The following snippet is well-formed but raises two warnings, for the second definition and the second reconstruction of `<Climate>`. `<Climate>` keeps the first gist and the inference of the first reconstruction; the second reconstruction still yields its statements.
 
 ```argdown
 <Climate>: Nuclear power is low-carbon.
@@ -1154,6 +1164,19 @@ The argument's `inferences` are the inferences of the reconstruction. The main c
 ```
 
 The first inference has the default premises, (1) and (2), and concludes (3). The second inference names its premises, (1), (3) and (4), and concludes (5). Without the references, its premises would be (3) and (4). The argument's premises are (1), (2) and (4), its intermediate conclusion is (3), and its main conclusion is (5).
+
+With references, an intermediate conclusion that no later inference uses leaves the argument with more than one final conclusion, which is an error (see [§3.3.3 Constraints](#333-constraints)):
+
+```argdown
+(P1) P
+(P2) If P then C
+-- from @P1 --
+(C1) Intermediate conclusion
+-- from @P2 --
+(C2) C
+```
+
+Here (C1) and (C2) are both final conclusions, and the two inferences are not connected.
 
 ### 4.5 Sections
 
