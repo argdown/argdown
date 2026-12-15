@@ -1032,11 +1032,12 @@ Unanchored relations are reported by the diagnostic `unanchoredRelation` (see [�
 
 #### 3.7.1 Signatures
 
-A subdebate is a named, possibly overlapping set of nodes.
+A subdebate is a named, possibly overlapping set of nodes. Like a node, it may carry tags.
 
 ```alloy
 sig Subdebate extends Entity {
   label:   one Label,  -- display name, possibly empty, not necessarily unique
+  tags:    set Tag,
   members: set Node    -- arguments and statements; relations are never members
 }
 ```
@@ -1156,7 +1157,7 @@ The first inference has the default premises, (1) and (2), and concludes (3). Th
 
 ### 4.5 Sections
 
-Each heading denotes a new `Subdebate`. Its label is the heading's text, and the heading's `Data` are its properties. Its members are the nodes that occur in the blocks after the heading, up to the next heading of the same or a higher level (fewer `#`), or the end of the document. Members of subsections are therefore members of the enclosing section, and nesting is derived from member inclusion, as specified in [§3.7 Subdebates](#37-subdebates).
+Each heading denotes a new `Subdebate`. Its label is the heading's text, the tags in the heading are its tags, and the heading's `Data` are its properties. The tags belong to the subdebate, not to its members. Its members are the nodes that occur in the blocks after the heading, up to the next heading of the same or a higher level (fewer `#`), or the end of the document. Members of subsections are therefore members of the enclosing section, and nesting is derived from member inclusion, as specified in [§3.7 Subdebates](#37-subdebates).
 
 ```argdown
 # Nuclear power
