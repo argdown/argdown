@@ -126,7 +126,7 @@ Classical anchoring is the anchoring of RFC 0001 (§3.6) with logical facts read
 - a support from *n1* to *n2* is anchored in the fact that *c* implies *p* under *T*,
 - an attack from *n1* to *n2* is anchored in the fact that *c* and *p* are contrary under *T*.
 
-The direction matters for supports: what the source gives must imply what the target assumes, not the other way round. As in RFC 0001 (§3.6.1), a support or attack between two distinct nodes is anchored if it is anchored in some such fact, and reconciliation (RFC 0001, §3.6.2), with its four statuses, applies unchanged.
+The direction matters for supports: what the source gives must imply what the target assumes, not the other way round. As in RFC 0001 (§3.6.1), a support or attack between two distinct nodes is anchored if it is anchored in some such fact, and reconciliation (RFC 0001, §3.6.3), with its five statuses, applies unchanged.
 
 ```alloy
 -- The classical facts a support from n1 to n2 is anchored in, relative

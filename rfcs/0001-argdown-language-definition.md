@@ -45,7 +45,8 @@
     - [3.5.3 Constraints](#353-constraints)
   - [3.6 Anchoring](#36-anchoring)
     - [3.6.1 Anchored relations](#361-anchored-relations)
-    - [3.6.2 Reconciliation](#362-reconciliation)
+    - [3.6.2 Promised relations](#362-promised-relations)
+    - [3.6.3 Reconciliation](#363-reconciliation)
   - [3.7 Subdebates](#37-subdebates)
     - [3.7.1 Signatures](#371-signatures)
     - [3.7.2 Derivations](#372-derivations)
@@ -1001,15 +1002,80 @@ fun anchoredAttacks: Node -> Node {
 
 So an attack on an argument is anchored only through the argument's premises. A rebuttal of an argument's main conclusion is anchored as an attack on that statement.
 
-#### 3.6.2 Reconciliation
+#### 3.6.2 Promised relations
 
-Comparing asserted with anchored relations assigns every support or attack between two nodes one of four statuses:
+Only logical facts anchor a relation. A dialectical relation between statements never anchors another dialectical relation, but it may *promise* it.
+
+```argdown
+<Manageable>
+
+(1) Nuclear waste can be managed.
+-----
+(2) [Safe]: Nuclear power is safe.
+
+<Expand>
+
+(1) [Build]: We may build new nuclear power plants.
+-----
+(2) We should expand nuclear power.
+
+[Safe] +> [Build]
+<Manageable> +> <Expand>
+```
+
+The support from `[Safe]` to `[Build]` promises the support from `<Manageable>` to `<Expand>`: if the first is anchored, so is the second. A support between statements stands for an argument from the one to the other that has not been made explicit. Once that argument is made explicit, with `[Safe]` as a premise and `[Build]` as its main conclusion, the supports from `<Manageable>` to the new argument and from the new argument to `<Expand>` are both anchored.
+
+A support from *n1* to *n2* is *promised in* the pair of statements *c* and *p* if *n1* gives *c*, *n2* assumes *p*, and a support is asserted from a statement equivalent to *c* to a statement equivalent to *p*. The same holds for attacks.
+
+```alloy
+-- c -> p: a support (an attack) from statement c to statement p is asserted.
+fun statementSupports: Statement -> Statement {
+  { c, p: Statement | some r: Support | r.source = c and r.target = p }
+}
+
+fun statementAttacks: Statement -> Statement {
+  { c, p: Statement | some r: Attack | r.source = c and r.target = p }
+}
+
+-- The pairs c -> p a support from n1 to n2 is promised in.
+fun supportPromisedIn[n1, n2: Node]: Statement -> Statement {
+  (n1.gives -> n2.assumes) & equivalence.statementSupports.equivalence
+}
+
+-- The pairs c -> p an attack from n1 to n2 is promised in.
+fun attackPromisedIn[n1, n2: Node]: Statement -> Statement {
+  (n1.gives -> n2.assumes) & equivalence.statementAttacks.equivalence
+}
+```
+
+A support or attack between two distinct nodes, at least one of which is an argument, is promised if it is promised in some pair of statements.
+
+```alloy
+-- n1 -> n2 is in promisedSupports iff a support from n1 to n2 is promised.
+fun promisedSupports: Node -> Node {
+  { n1, n2: Node | n1 != n2 and some (n1 + n2) & Argument
+      and some supportPromisedIn[n1, n2] }
+}
+
+-- n1 -> n2 is in promisedAttacks iff an attack from n1 to n2 is promised.
+fun promisedAttacks: Node -> Node {
+  { n1, n2: Node | n1 != n2 and some (n1 + n2) & Argument
+      and some attackPromisedIn[n1, n2] }
+}
+```
+
+A promised relation that is not asserted is an inherited relation (see [§3.5.2 Derivations](#352-derivations)).
+
+#### 3.6.3 Reconciliation
+
+Comparing asserted with anchored relations assigns every support or attack between two nodes one of five statuses:
 
 | Status | Asserted | Anchored |
 |---|---|---|
 | **confirmed** | yes | yes |
 | **implicit** | no | yes |
-| **unanchored** | yes | no, and neither source nor target is a sketched argument |
+| **promised** | yes | no, but promised |
+| **unanchored** | yes | no, not promised, and neither source nor target is a sketched argument |
 | **undetermined** | yes | no, because the source or the target is a sketched argument |
 
 A sketched argument gives and assumes nothing, so relations to or from it cannot be anchored; they are undetermined rather than unanchored. Several asserted relations with the same type, source and target share one status. A parser or editor MAY assert implicit relations.
@@ -1019,6 +1085,12 @@ A sketched argument gives and assumes nothing, so relations to or from it cannot
 pred anchored[r: Support + Attack] {
   r in Support implies r.source -> r.target in anchoredSupports
   r in Attack  implies r.source -> r.target in anchoredAttacks
+}
+
+-- An asserted support or attack is promised.
+pred promised[r: Support + Attack] {
+  r in Support implies r.source -> r.target in promisedSupports
+  r in Attack  implies r.source -> r.target in promisedAttacks
 }
 
 -- An asserted support or attack involves a sketched argument.
@@ -1242,7 +1314,7 @@ Diagnostics are ordered like the model: by the layer whose content they check. A
 | `supportAndAttack` | WARNING | an argument and a statement linked by both a support and an attack |
 | `duplicateDialecticalRelation` | INFO | a relation with the same type, source and target as another |
 | **Anchoring** | | |
-| `unanchoredRelation` | INFO | an asserted relation that is not anchored |
+| `unanchoredRelation` | INFO | an asserted relation that is neither anchored nor promised |
 | `implicitRelation` | INFO | an anchored support or attack that is not asserted |
 
 ### 5.1 Nodes
@@ -1365,10 +1437,11 @@ pred duplicateDialecticalRelation[r: DialecticalRelation] {
 ### 5.5 Anchoring
 
 ```alloy
--- INFO. An asserted support or attack is not anchored, although neither
--- its source nor its target is a sketched argument.
+-- INFO. An asserted support or attack is neither anchored nor promised,
+-- although neither its source nor its target is a sketched argument.
 pred unanchoredRelation[r: Support + Attack] {
   not anchored[r]
+  not promised[r]
   not involvesSketchedArgument[r]
 }
 
@@ -1513,4 +1586,11 @@ check inheritedFromAssertions {
   all a: Argument, n: Node | no a.inferences and a -> n in inheritedSupports
     implies some r: Support | r.source = a and r.target in n + n.assumes.equivalence
 } for 5 but 12 Entity
+
+-- A promised relation is anchored if all relations between statements are.
+-- Expect no counterexample.
+check promisesAreKept {
+  statementSupports in anchoredSupports implies promisedSupports in anchoredSupports
+  statementAttacks in anchoredAttacks implies promisedAttacks in anchoredAttacks
+} for 4 but 10 Entity
 ```
