@@ -130,16 +130,19 @@ Included source lines keep their own indentation. The include line's indentation
 **4. Element lines.** The grammar works on *element lines*: lines in the grammar's sense, each holding one element, such as a heading, a relation, a PCS statement or a line of dashes. An element line consists of one or more source lines. A source line starts a new element line if it is the first non-blank source line after a blank line or after the start of the document, if it is a relation line as a whole (see [§2.2.2 Relation lists](#222-relation-lists)), or if, after its indentation, it begins with one of the following *markers*:
 
 - a heading marker (`#`, `##`, …) followed by whitespace;
-- a relation symbol followed by whitespace;
-- a PCS label in parentheses, such as `(1)` or `(P1)`, followed by whitespace;
-- two or more dashes (`--`), followed by whitespace or the end of the line;
-- a list marker (`*` or a number followed by `.`) followed by whitespace.
+- a relation symbol followed by whitespace. If the source line is indented, the whitespace is optional, so `-[Cost]` is the same as `- [Cost]`. Only `_` and `==` always need it;
+- a PCS label in parentheses. A number, such as `(1)`, is always a marker. Any other label, such as `(P1)`, is one only at the start of a block, directly after an argument header or an inference, or in a reconstruction whose first label is not a number either;
+- two or more dashes (`--`);
+- a list marker (`*` or a number followed by `.`) followed by whitespace;
+- the beginning of a definition, `[Title]:` or `<Title>:`, unless the source line begins with a link.
+
+After a relation symbol or a list marker, the end of the line counts as whitespace. Relation symbols are read as a whole: `->` is never `-` followed by `>`.
 
 Any other source line is a *continuation line*. It is appended to the current element line with a single space, and its indentation is ignored. Whitespace at the end of a source line is dropped. A blank line ends the current element line. Markers are recognized after comments are removed, so `  /* objection */ <- [Waste]` begins with the marker `<-`.
 
-A source line that consists of dashes only is never continued: the next source line starts a new element line. In a multi-line inference, the spec between the two dash lines therefore forms an element line of its own (see [§2.2.3 Reconstructions](#223-reconstructions)).
+**Inference lines.** An element line that begins with two or more dashes is an *inference line*. If its first source line consists of four or more dashes and nothing else, the inference line is complete: it is a *bare* inference. Otherwise, it runs up to its *closing dashes*, two or more dashes at the end of the same or a later source line. All source lines up to the closing dashes belong to it, even if they begin with a marker. A blank line or the end of the document before the closing dashes is an error. An escaped dash is not part of the closing dashes.
 
-Since a marker must be followed by whitespace, text such as `#ecology`, `*really*`, `**not**` or `_very_` at the start of a source line is no marker, and the source line is a continuation line.
+**Text that resembles a marker.** Text such as `#ecology`, `*really*`, `**not**` or `_very_` at the start of a source line is no marker, since the whitespace is missing, and the source line is a continuation line.
 
 **Escapes.** A backslash keeps the character after it from being recognized. `\//` and `\/*` start no comment, since the `//` or `/*` is preceded by a backslash, not by whitespace, and `\<!--` starts none either. `\- and so on`, `\(2019) found` and `\2026. The` begin with no marker, so they are continuation lines. The backslash stays in the text and is removed later as an `Escape` (see [§2.2.7 Inline layer](#227-inline-layer)), leaving `//`, `- and so on`, and so on. Escapes are recognized in inline text and in inference specs. A data block has no escapes of its own: once it is open, a backslash in it belongs to the YAML.
 
@@ -252,24 +255,36 @@ A relation tree is a root element with an indented tree of dialectical relations
 ```ebnf
 RelationTree    ::= Element (S? Data)? NEWLINE Children?
 Children        ::= INDENT Relation+ DEDENT
-Relation        ::= RelSymbol S Element (S? Data)? NEWLINE Children?
+Relation        ::= RelSymbol S? Element (S? Data)? NEWLINE Children?
 
 RelSymbol       ::= Incoming | Outgoing | Symmetric
 Incoming        ::= '<+' | '<-' | '<_' | '+' | '-' | '_'   /* child → parent */
 Outgoing        ::= '+>' | '->' | '_>'                     /* parent → child */
 Symmetric       ::= '><' | '=='                            /* contradiction, equivalence */
 
-Element         ::= StatementDef | StatementRef
-                  | ArgumentDef  | ArgumentRef
-                  | AnonStatement
-StatementDef    ::= '[' Title ']' ':' S Inline
-StatementRef    ::= '[' Title ']'
-ArgumentDef     ::= '<' Title '>' ':' S Inline
-ArgumentRef     ::= '<' Title '>'
+Element         ::= StatementElement | ArgumentElement
+StatementElement ::= StatementDef | StatementRef (S? Tag)* | AnonStatement
+ArgumentElement ::= ArgumentDef | ArgumentRef (S? Tag)*
+StatementDef    ::= '[' StatementDefTitle ']:' (S? Inline)?
+StatementRef    ::= '[' StatementRefTitle ']'
+ArgumentDef     ::= '<' ArgumentDefTitle '>:' (S? Inline)?
+ArgumentRef     ::= '<' ArgumentRefTitle '>'
 AnonStatement   ::= Inline          /* untitled statement */
+
+/* Titles: plain characters, without escapes */
+StatementDefTitle ::= Char+ - (Char* ']:' Char*)   /* ends at the first ']:' */
+ArgumentDefTitle  ::= Char+ - (Char* '>:' Char*)   /* ends at the first '>:' */
+StatementRefTitle ::= (Char - ']')+                /* ends at the first ']' */
+ArgumentRefTitle  ::= (Char - '>')+                /* ends at the first '>' */
 ```
 
-The bare symbols `+`, `-` and `_` are shorthand for `<+`, `<-` and `<_`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The symmetric symbols `><` and `==` have no direction: they relate parent and child as members of a logical relation. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [§4.3 Dialectical and logical relations](#43-dialectical-and-logical-relations).
+**Titles.** A title has at least one character and no escapes. The title of a definition ends at the first `]:` or `>:`, that of a reference at the first `]` or `>`. When two titles are the same is specified in [§4.2 Nodes](#42-nodes).
+
+**Tags after a reference.** A reference may be followed by tags, as in `[Nuclear] #energy`. With any other text after it, the element is an anonymous statement (see [§2.2.4 Ambiguity resolution](#224-ambiguity-resolution)).
+
+**Spaces.** The whitespace after a colon, a relation symbol or a PCS label and before data is optional, except where [§2.1 Lexical layer](#21-lexical-layer) requires it to recognize a marker. `[T]:text` is the same as `[T]: text`.
+
+**Relation symbols.** The bare symbols `+`, `-` and `_` are shorthand for `<+`, `<-` and `<_`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The symmetric symbols `><` and `==` have no direction: they relate parent and child as members of a logical relation. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [§4.3 Dialectical and logical relations](#43-dialectical-and-logical-relations).
 
 ```argdown
 [Nuclear]: We should build more nuclear power plants.
@@ -318,22 +333,23 @@ A reconstruction is a premise-conclusion structure (PCS), optionally preceded by
 
 ```ebnf
 Reconstruction     ::= (ArgHeader BLANK?)? (PcsStatement+ Inference)+ PcsStatement
-ArgHeader          ::= (ArgumentDef | ArgumentRef) (S? Data)? NEWLINE
-PcsStatement       ::= '(' PcsLabel ')' S (StatementDef | StatementRef | AnonStatement)
+ArgHeader          ::= ArgumentElement (S? Data)? NEWLINE Children?
+PcsStatement       ::= '(' PcsLabel ')' S? StatementElement (S? Data)? NEWLINE Children?
+PcsLabel ')' S (StatementDef | StatementRef | AnonStatement)
                        (S? Data)? NEWLINE Children?
 PcsLabel           ::= [A-Za-z0-9_]* [0-9]   /* ends with a digit: 1, P1, C_2 */
 
 Inference          ::= InferenceLine InferenceUndercuts?
-InferenceLine      ::= Dashes NEWLINE                                      /* bare */
-                     | Dashes S InferenceBody S Dashes NEWLINE             /* one line */
-                     | Dashes NEWLINE InferenceBody NEWLINE Dashes NEWLINE /* three lines */
-Dashes             ::= '--' '-'*
+InferenceLine      ::= BareDashes NEWLINE
+                     | Dashes S? (InferenceBody S?)? Dashes NEWLINE
+BareDashes         ::= '----' '-'*
+Dashes             ::= '--' '-'*             /* always a whole run of dashes */
 InferenceBody      ::= InferenceSpec (S? Data)? | Data
 InferenceSpec      ::= (PcsStatementRef | SpecChar)+
 SpecChar           ::= Escape | Char         /* plain text, no inline markup */
 PcsStatementRef    ::= '@' PcsLabel          /* '@' not preceded by a letter, digit or '_' */
 InferenceUndercuts ::= INDENT InferenceUndercut+ DEDENT
-InferenceUndercut  ::= ('<_' | '_') S Element (S? Data)? NEWLINE Children?
+InferenceUndercut  ::= ('<_' | '_') S? Element (S? Data)? NEWLINE Children?
 ```
 
 ```argdown
@@ -353,9 +369,9 @@ This reconstruction of `<Modus ponens>` has two premises, one inference and the 
 
 **PCS labels.** A PCS label consists of letters, digits and underscores and ends with a digit, so `(1)`, `(P1)` and `(C_2)` are PCS statements, while a line starting with `(Note)` or `(sic)` is not.
 
-**Argument header.** The argument header may be separated from the first PCS statement by one or more blank lines (see [§2.2.4 Ambiguity resolution](#224-ambiguity-resolution)). Relations cannot be attached to it.
+**Argument header.** The argument header may be separated from the first PCS statement by one or more blank lines (see [§2.2.4 Ambiguity resolution](#224-ambiguity-resolution)). Relations may be indented beneath it, as beneath any argument in a relation tree.
 
-**Inferences.** An inference takes one of three forms: bare dashes (`----`); a single line with a spec, data or both between two runs of dashes (`-- modus ponens --`); or three lines, with the spec and its data between two lines of dashes:
+**Inferences.** An inference is either bare, a line of four or more dashes (`----`), or it has a spec, data or both between opening and closing dashes (`-- modus ponens --`). The closing dashes are the last run of dashes of the inference line. The dashes may stand on lines of their own (see Inference lines in [§2.1 Lexical layer](#21-lexical-layer)):
 
 ```argdown
 (P1) P
@@ -379,7 +395,7 @@ Escapes work in a spec as in inline text (see Escapes in [§2.1 Lexical layer](#
 
 The spec of this inference is the text "modus ponens from @1 and @2, written {MP} in @1's source", with two PCS statement references, to (1) and (2). The data `{logic: propositional}` belong to the inference.
 
-**Relations.** Relations may be attached to PCS statements; their parent is the statement, not the argument. An inference may be followed by indented incoming undercuts (`<_` or `_`), whose target is the argument of the reconstruction. No other relations may be indented beneath an inference: an inference is never the source or the target of a relation.
+**Relations.** Relations may be attached to the argument header, where their parent is the argument, and to PCS statements, where it is the statement, not the argument. An inference may be followed by indented incoming undercuts (`<_` or `_`), whose target is the argument of the reconstruction. No other relations may be indented beneath an inference: an inference is never the source or the target of a relation.
 
 ```argdown
 <A>
@@ -413,7 +429,7 @@ The grammar is ambiguous in a few places, mostly because almost any element line
 
 1. **Relation lines take precedence.** An element line that matches `RelationLine` as a whole is a relation line, even though it would also match an anonymous statement whose text contains references. So `[A] -> [B]` is never the text of an anonymous statement.
 
-2. **Definitions and references take precedence over anonymous statements.** An element, in a relation tree or a PCS statement, that matches `StatementDef`, `StatementRef`, `ArgumentDef` or `ArgumentRef` is that element: `[T]: text` defines a statement, and `[T]` or `<A>` alone is a reference. An element that begins with `[…]` or `<…>` but matches none of these is an anonymous statement:
+2. **Definitions and references take precedence over anonymous statements.** An element, in a relation tree or a PCS statement, that matches `StatementDef`, `StatementRef`, `ArgumentDef` or `ArgumentRef` is that element: `[T]: text` defines a statement, and `[T]` or `<A>`, alone or followed by tags only, is a reference. An element that begins with a link, such as `[text](url)`, is an anonymous statement. Any other element that begins with `[…]` or `<…>` but matches none of these is an anonymous statement:
 
    ```argdown
    [Nuclear] is overrated.
@@ -422,7 +438,19 @@ The grammar is ambiguous in a few places, mostly because almost any element line
 
    The first line is an anonymous statement with the text "[Nuclear] is overrated.", and `<Climate>` attacks that statement, not `[Nuclear]`. An author who meant to define `[Nuclear]` needs the colon: `[Nuclear]: Nuclear power is overrated.`
 
-3. **An argument header belongs to the reconstruction that follows it.** A header on its own line also matches a relation tree without children. An `ArgumentDef` or `ArgumentRef` on a line of its own, followed by a PCS statement, directly or after blank lines, is the header of that reconstruction, not a separate block. An argument element with relations indented beneath it is always a relation tree, since relations cannot be attached to an argument header.
+3. **An argument header belongs to the reconstruction that follows it.** A header also matches a relation tree. An argument element at the root of a block, with or without relations indented beneath it, followed by a PCS statement, directly or after blank lines, is the header of that reconstruction, not a separate block:
+
+   ```argdown
+   <Climate>
+     - [Mining]: Uranium mining emits carbon.
+
+   (1) Nuclear power is low-carbon.
+   (2) We need low-carbon power.
+   ----
+   (3) We should build more nuclear power plants.
+   ```
+
+   `[Mining]` attacks `<Climate>`, and the reconstruction is that of `<Climate>`.
 
 4. **Brackets in inline content are plain text.** Inline content contains no statement or argument references. Square and angle brackets in it are plain text unless they belong to a mention (`@[T]`, `@<T>`) or a link (`[text](url)`):
 
@@ -506,20 +534,18 @@ The following snippet is well-formed but raises both warnings. `<Climate>` keeps
 #### 2.2.6 Lists
 
 ```ebnf
-List            ::= (ListItem NEWLINE)+
-ListItem        ::= ('*' | Number '.') S Inline
+List            ::= ListItem+
+ListItem        ::= ('*' | Number '.') S Element (S? Data)? NEWLINE Children?
 Number          ::= [0-9]+
 ```
 
 ```argdown
-* Open question: does @[Storage] hold for all waste types?
-* Check the cost figures.
-
-1. First step.
-2. Second step.
+* [Nuclear]: We should build more nuclear power plants.
+* [Waste]: Nuclear waste stays dangerous for millennia.
+* <Climate>: Nuclear power is low-carbon.
 ```
 
-These are two lists. Lists do not contribute to the model: the mention of `[Storage]` creates neither a node nor a relation.
+A list item contains an element, which may have data and relations, as in a relation tree. The elements mean the same as outside a list: the list itself, its numbers and its order do not contribute to the model. Lists are not nested, so the indentation of an item has no meaning.
 
 #### 2.2.7 Inline layer
 
@@ -1040,7 +1066,7 @@ This section specifies the *mapping* from concrete syntax to the model: for ever
 
 A document is *well-formed* if it is syntactically well-formed and the model it denotes satisfies all constraints of [§3 Argdown Model](#3-argdown-model). For example, a reconstruction whose PCS statement references produce two final conclusions is syntactically well-formed, but its argument violates `oneFinalConclusion`, so the document is ill-formed.
 
-Some parts of a document do not contribute to the model: comments, lists, mentions (`@[T]` or `@<T>` inside inline text; unlike references, they create no nodes), PCS labels, the order of blocks, and whether a relation was written in its incoming or outgoing form.
+Some parts of a document do not contribute to the model: comments, the grouping of elements into lists, mentions (`@[T]` or `@<T>` inside inline text; unlike references, they create no nodes), PCS labels, the order of blocks, and whether a relation was written in its incoming or outgoing form.
 
 ### 4.1 Debate
 
@@ -1062,17 +1088,19 @@ This denotes two statements labelled *T*, with texts "Claim 1." and "Claim 2.", 
 
 **Argument identity.** All occurrences of an argument title denote the same node: every `ArgumentDef` and `ArgumentRef` with title *T* denotes one `Argument` with label *T*. If *T* is defined more than once, the first definition in document order determines the gist, and later definitions raise a warning (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)).
 
+**Title equality.** Two titles are the same if they consist of the same characters. Upper and lower case and whitespace count.
+
 Statement titles and argument titles are separate namespaces, so `[T]` and `<T>` are different nodes.
 
 **Anonymous statements.** Each `AnonStatement` denotes a new `Statement` of its own, with the empty label and its inline content as text.
 
-**Content.** The inline content of a `StatementDef` is the statement's text; the inline content of an `ArgumentDef` is the argument's gist. A title that is referenced but never defined denotes a node with that label and no text or gist.
+**Content.** The inline content of a `StatementDef` is the statement's text; the inline content of an `ArgumentDef` is the argument's gist. A definition without inline content, such as `[T]:`, denotes a node without text or gist, and so does a title that is referenced but never defined.
 
-**Tags and data.** The tags occurring in a statement's text or an argument's gist are the node's tags. The `Data` on a relation-tree line, whether the root or a child, and on the line of a PCS statement are properties of the node on that line, whether it is defined or referenced there; the `Data` of an argument header are properties of the argument.
+**Tags and data.** The tags occurring in a statement's text or an argument's gist are the node's tags, and so are the tags after a reference to it. The `Data` on a relation-tree line, whether the root or a child, and on the line of a list item or a PCS statement are properties of the node on that line, whether it is defined or referenced there; the `Data` of an argument header are properties of the argument.
 
 ### 4.3 Dialectical and logical relations
 
-Each binary symbol yields one relation between two elements. In a relation tree, these are the *parent*, the element on the line the relation is indented beneath (for a PCS statement, the statement), and the *child*, the element on the relation's own line. In a relation line `x s y`, they are the elements `x` and `y` next to the symbol `s`.
+Each binary symbol yields one relation between two elements. In a relation tree, these are the *parent*, the element on the line the relation is indented beneath (for a PCS statement, the statement; for an argument header, the argument), and the *child*, the element on the relation's own line. In a relation line `x s y`, they are the elements `x` and `y` next to the symbol `s`.
 
 | Symbol | Model entity | Tree | Relation line `x s y` |
 |---|---|---|---|
@@ -1332,16 +1360,20 @@ pred implicitRelation[n: Node] {
 
 This appendix is non-normative. It lists where RFC 0001 departs from Argdown 2.x, which has no specification of its own: it is defined by its implementation, `@argdown/core`. Where this appendix and the rules above disagree, the rules govern.
 
+The principle is: **every document that 2.x accepts is read the same way, unless this appendix lists the deviation.**
+
 Most of Argdown carries over unchanged: definitions and references, relation trees, premise-conclusion structures, headings, front matter, lists, tags, mentions, links and data.
 
 ### A.1 What 2.x rejects and RFC 0001 accepts
 
 RFC 0001 adds syntax that is a parse error in 2.x, so no 2.x document changes meaning through it:
 
-- relation lists (`[A] -> [B]`, chains), the symbol `==`, and the n-ary relations `|` and `!`;
-- PCS labels with letters, such as `(P1)`, and PCS statement references, such as `@P1`, in inference specs;
+- relation lists (`[A] -> [B]`, chains), the symbol `==` before a reference (`== [B]`), and the n-ary relations `|` and `!`;
+- reconstructions whose PCS labels contain letters, such as `(P1)`;
 - square and angle brackets as plain text in inline content (`The [box] is plain text.`);
-- relation symbols without a following space at the start of a continuation line (`+5% this year`), which are now text.
+- relation symbols without a following space at the start of a continuation line that is not indented (`+5% this year`), which are now text;
+- an argument header directly followed by a PCS statement, without a blank line;
+- braces as plain text within a line (`The set {a, b} is finite.`).
 
 Several reconstructions of the same argument are an error in 2.x and a warning here.
 
@@ -1349,16 +1381,31 @@ Several reconstructions of the same argument are an error in 2.x and a warning h
 
 **Undercuts of statements.** 2.x accepts an undercut beneath any statement. Beneath a statement outside a reconstruction, and beneath a premise before the first inference, it undercuts the statement. Beneath a later premise, it undercuts the inference *before* that premise, which is rarely what the author meant. RFC 0001 makes both an error: an undercut targets an argument (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)). Beneath a conclusion, both versions accept the undercut, but they read it differently (see [§A.3 Same source, different reading](#a3-same-source-different-reading)).
 
+**Duplicate PCS labels.** 2.x ignores the numbers of PCS statements, so two statements in a reconstruction may both be `(1)`. In RFC 0001, labels can be referenced, as in `@1`, and have to be unique.
+
+**Empty elements.** 2.x accepts a PCS statement, a relation or a list item without content, such as `(1)` or `-` on a line of its own. RFC 0001 requires an element.
+
+**Data that are not a mapping.** 2.x accepts any YAML in a data block, for example a list. RFC 0001 requires a mapping.
+
+**Paragraphs that begin with a label.** In 2.x, `(P1)` is no label, so a paragraph such as `(P1) See below.` is an anonymous statement. RFC 0001 takes it for an incomplete reconstruction. `\(P1)` keeps it text. The same goes for such a label directly after an argument header, as in `<A>: gist` followed by `(P1) See below.`
+
 ### A.3 Same source, different reading
 
 | Source | Argdown 2.x | RFC 0001 |
 |---|---|---|
 | `//` directly after a non-space, as in `https://example.org` | starts a comment, so the rest of the line is lost | plain text |
+| a `//` comment that ends the document, without a line break after it | text | a comment |
 | `@include(file)` | replaced anywhere, by the file's text as is | replaced only on a line of its own; the included file's front matter is dropped |
 | `.~.`, `:v:` and other shortcodes | replaced by a symbol (`¬`, `∨`) in the model | plain text in the model; a renderer may replace them |
-| `(P1)` at the start of a continuation line | text | a PCS statement |
 | an incoming undercut (`<_`, `_`) beneath an inference or its conclusion | undercuts that inference | undercuts the argument of the reconstruction as a whole |
-| inference text, as in `-- Modus ponens, Modus tollens --` | a comma-separated list of rule names, with inline markup | one plain-text spec; `@1` refers to statement (1) |
+| inference text, as in `-- Modus ponens, Modus tollens --` | a comma-separated list of rule names, with inline markup | one plain-text spec; `@` and a label, such as `@1` or `@P1`, refers to the statement with that label, and is an error if there is none before the inference |
+| `--- text ---`, with more than two opening dashes | the additional dashes belong to the text | the dashes are not part of the spec |
+| a continuation line that begins with `== ` | text | an equivalence, or an error |
+| `=== title: x ===` on a single line | front matter | an anonymous statement |
+| a definition whose title runs over a line break | text | a definition |
+| `[-x]`, `<-x>` | text | a reference |
+| `#a[b`, `#a\b`, `#a]`, `#a^`, `` #a` `` | the tag includes these characters | the tag ends before them |
+| `*text*`, `_text_` and other emphasis | removed from the node's text | kept in the text; a renderer may display it |
 
 ### A.4 Model
 
@@ -1367,6 +1414,7 @@ The 2.x model groups statements into *equivalence classes* by title and adjusts 
 - **Repeated definitions.** In 2.x, all definitions of `[T]` belong to one equivalence class: the map shows one node, the *last* definition supplies its text (unless one is marked `isCanonical`), and data and tags of all occurrences are merged. In RFC 0001, each definition is a statement of its own, linked to the first by an `equivalent` relation; references denote the *first* definition, each statement keeps its own data and tags, and `duplicateLabel` warns about the shared label.
 - **Repeated argument definitions.** In 2.x the last gist is shown; in RFC 0001 the first gist counts, and later ones raise a warning.
 - **Relations of reconstructed arguments.** 2.x moves the outgoing relations of a reconstructed argument to its main conclusion, and an undercut of the argument to its last inference. RFC 0001 keeps them as written: the argument is the source, and the undercut targets the argument as a whole. More generally, 2.x undercuts target inferences, while in RFC 0001 they always target arguments.
+- **Repeated relations.** 2.x merges relations with the same type, source and target. In RFC 0001, each occurrence is a relation of its own, and `duplicateDialecticalRelation` and `duplicateLogicalRelation` report them.
 - **Derived relations.** The 2.x map draws a support between two arguments when the conclusion of one is a premise of the other, and moves a statement's relations onto the arguments that contain it, if the statement is not drawn itself. In RFC 0001, the first are *implicit relations* (see [§3.6 Anchoring](#36-anchoring)), and the second are *inherited relations* (see [§3.5 Dialectical layer](#35-dialectical-layer)). Both are derived, not asserted, and a tool may draw them. 2.x also moves a statement's undercuts onto the arguments that conclude it; RFC 0001 does not inherit undercuts.
 - **Strict mode.** The 2.x `strict` mode reads a support between statements as entailment and an attack as contrariety. RFC 0001 has no such mode: contrariety is written `[A] ! [B]`, and a support between statements remains a support.
 - **Sections.** In 2.x, each node belongs to exactly one section, by default the one of its first definition. In RFC 0001, a subdebate contains every node that occurs under its heading, so subdebates may overlap.
