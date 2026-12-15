@@ -84,17 +84,19 @@ The syntax is specified in two layers:
 
 Argdown is indentation-sensitive, so it is not context-free over raw characters. Indentation is therefore resolved in the lexical layer: the grammar sees `INDENT` and `DEDENT` tokens, never leading whitespace.
 
+**Conformance.** An implementation conforms to this RFC if it accepts exactly the well-formed documents, maps each of them to the model it denotes, and reports the errors, warnings and infos specified here. How it gets there is up to the implementation: the token stream, the parse tree, error recovery, additional diagnostics and the rendering of inline markup are not prescribed. The two layers below define which documents are well-formed; an implementation need not be divided in the same way.
+
 The `argdown` code blocks in this document are illustrative and non-normative. Where an example and a rule disagree, the rule governs.
 
 ### 2.1 Lexical layer
 
-The lexer turns the source text into tokens in five steps: it splits the text into source lines, removes comments, replaces include lines, groups the remaining lines into element lines, and emits tokens.
+The lexer turns the source text into tokens in five steps: it splits the text into source lines, removes comments and sets data blocks aside, replaces include lines, groups the remaining lines into element lines, and emits tokens.
 
 **1. Source lines.** The source text is split at line breaks into *source lines*. A source line is *blank* if it contains nothing but whitespace. The *indentation* of a non-blank source line is the whitespace before its first non-whitespace character, even if that character begins a comment.
 
-If the document begins with a source line `===`, the source lines up to the next `===` line are front matter. They are exempt from the following steps and passed to the grammar unchanged, one `YamlLine` each. Argdown comments and markers are not recognized in front matter; YAML has comments of its own.
+If the first non-blank source line consists of three or more `=`, and a later source line does too, the source lines from the first to the next such line are *front matter*. Whitespace around the `=` is ignored. Front matter skips the following steps: the lexer emits `FM_OPEN`, one unchanged `YamlLine` for each source line in between, and `FM_CLOSE`. Anywhere else, `===` is plain text.
 
-**2. Comments.** `//` up to the end of the line is a *line comment*; `/* … */` and the HTML comment `<!-- … -->` are *block comments*. A `//` or `/*` starts a comment only at the start of a source line or directly after whitespace: preceded by any other character, it is plain text. So `https://example.org` and `src/*.ts` contain no comment, while `[T]: text // note` ends in one. `<!--` starts a comment wherever it occurs, as in HTML and Markdown. A block comment ends at the first `*/` or `-->`, respectively.
+**2. Comments and data blocks.** Comments and data blocks are recognized together, from left to right: there are no comments in a data block and no data blocks in a comment. `//` up to the end of the line is a *line comment*; `/* … */` and the HTML comment `<!-- … -->` are *block comments*. A `//` or `/*` starts a comment only at the start of a source line or directly after whitespace: preceded by any other character, it is plain text. So `https://example.org` and `src/*.ts` contain no comment, while `[T]: text // note` ends in one. `<!--` starts a comment wherever it occurs, as in HTML and Markdown. A block comment ends at the first `*/` or `-->`, respectively.
 
 Comments are removed. A line comment is removed up to, but not including, its line break. A block comment is removed from its opening `/*` or `<!--` through its closing `*/` or `-->`, line breaks included, so the source lines it spans become one: whatever follows the comment continues the source line on which the comment began, which keeps its indentation. A non-blank source line with nothing but whitespace left is a *comment-only line* and is dropped. It is not a blank line, and it neither starts nor ends an element line.
 
@@ -108,6 +110,19 @@ since demand for electricity keeps growing.
 
 The block comment turns the first two source lines into one: `[Nuclear]: We should build  more nuclear power plants,`. The third source line is a comment-only line and is dropped, so the fourth continues the statement. The last source line has an indentation of two spaces, so `[Waste]` attacks `[Nuclear]`.
 
+A *data block* is YAML in braces at the end of a source line: a `{`, its matching `}` and everything between them. Only whitespace, comments or, in an inference, the closing dashes may follow it. Any other `{` is plain text, and so is an escaped one (`\{`). Braces inside quoted YAML strings do not count.
+
+A data block may span several source lines. The lexer emits it as a single `Data` token and does not look for anything else in it. Except in an inference, it ends its element line. If nothing but whitespace follows the `{` on its source line, the text between the braces MUST be a YAML block mapping; otherwise, the data block, including its braces, MUST be a YAML flow mapping.
+
+```argdown
+[Storage]: Deep geological storage is safe. {source: report}
+
+[Waste]: Nuclear waste stays dangerous for millennia. {
+source: report
+pages: [12, 13]
+}
+```
+
 **3. Includes.** A source line that, after comments are removed, consists of `@include(path)` and nothing else, apart from its indentation, is an *include line*. It is replaced by the source lines of the file at *path*, resolved relative to the directory of the file that contains the include line. Before replacement, the included file goes through steps 1–3 itself: its front matter is dropped, its comments are removed, and its own include lines are replaced. Each file is included at most once: an include line naming a file that the document or an earlier include line already contributes is removed. In particular, a file cannot include itself, directly or indirectly. A path that cannot be read is an error.
 
 Included source lines keep their own indentation. The include line's indentation is ignored.
@@ -118,16 +133,15 @@ Included source lines keep their own indentation. The include line's indentation
 - a relation symbol followed by whitespace;
 - a PCS label in parentheses, such as `(1)` or `(P1)`, followed by whitespace;
 - two or more dashes (`--`), followed by whitespace or the end of the line;
-- a list marker (`*` or a number followed by `.`) followed by whitespace;
-- the front-matter delimiter `===`, followed by the end of the line.
+- a list marker (`*` or a number followed by `.`) followed by whitespace.
 
-Any other source line is a *continuation line*. It is appended to the current element line with a single space, and its indentation is ignored. A blank line ends the current element line. Markers are recognized after comments are removed, so `  /* objection */ <- [Waste]` begins with the marker `<-`.
+Any other source line is a *continuation line*. It is appended to the current element line with a single space, and its indentation is ignored. Whitespace at the end of a source line is dropped. A blank line ends the current element line. Markers are recognized after comments are removed, so `  /* objection */ <- [Waste]` begins with the marker `<-`.
 
 A source line that consists of dashes only is never continued: the next source line starts a new element line. In a multi-line inference, the spec between the two dash lines therefore forms an element line of its own (see [§2.2.3 Reconstructions](#223-reconstructions)).
 
 Since a marker must be followed by whitespace, text such as `#ecology`, `*really*`, `**not**` or `_very_` at the start of a source line is no marker, and the source line is a continuation line.
 
-**Escapes.** A backslash keeps the character after it from being recognized. `\//` and `\/*` start no comment, since the `//` or `/*` is preceded by a backslash, not by whitespace, and `\<!--` starts none either. `\- and so on`, `\(2019) found` and `\2026. The` begin with no marker, so they are continuation lines. The backslash stays in the text and is removed later as an `Escape` (see [§2.2.7 Inline layer](#227-inline-layer)), leaving `//`, `- and so on`, and so on. Escapes are recognized in inline text and in inference specs. Data have no escapes, so in data a `//` or `/*` after whitespace, and a `<!--` anywhere, always starts a comment.
+**Escapes.** A backslash keeps the character after it from being recognized. `\//` and `\/*` start no comment, since the `//` or `/*` is preceded by a backslash, not by whitespace, and `\<!--` starts none either. `\- and so on`, `\(2019) found` and `\2026. The` begin with no marker, so they are continuation lines. The backslash stays in the text and is removed later as an `Escape` (see [§2.2.7 Inline layer](#227-inline-layer)), leaving `//`, `- and so on`, and so on. Escapes are recognized in inline text and in inference specs. A data block has no escapes of its own: once it is open, a backslash in it belongs to the YAML.
 
 ```argdown
 [Nuclear]: Nuclear power is safe. A study
@@ -141,9 +155,13 @@ The first four source lines form one element line, the definition of `[Nuclear]`
 
 **5. Tokens.** The lexer emits:
 
-- `NEWLINE` at the end of each element line;
+- `FM_OPEN`, `YamlLine` and `FM_CLOSE` for front matter (step 1);
+- `Data` for each data block (step 2);
+- `NEWLINE` at the end of each element line, including the last one, even if the document does not end with a line break;
 - `INDENT` and `DEDENT` for the indentation of child lines, as described below;
 - `BLANK` for one or more consecutive blank lines, which separate blocks.
+
+All other text is passed to the grammar character by character.
 
 **Indentation.** Indentation matters only for *child lines*, element lines that begin with a relation symbol. It says which element a relation belongs to: a child line belongs to the nearest child line above it that is indented less or, if there is none, to the nearest element line above it that is not a child line. A child line's indentation is the number of spaces and tabs before its symbol; a tab counts as one space.
 
@@ -155,6 +173,8 @@ The lexer keeps track of the open indentation levels, starting from level 0:
 - If no open level has exactly its indentation, the child line closes levels until it reaches the deepest open level that is indented less deeply. It is then treated as if it were indented exactly as deeply as that level: it is a sibling of the lines at that level, and that level stays the current level. This raises a warning (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)). If that level is level 0, no element remains for the line to attach to, and the document is in error.
 
 Any other element line (a heading, a PCS statement, a line of dashes, a list item), any blank line, and the end of the document close all open levels. So the relations under a PCS statement end at the next PCS statement or inference, and every block starts at level 0.
+
+`INDENT` and `DEDENT` always stand between two element lines: after the `NEWLINE` of the line above and before the first token of the child line that opens or closes the level. When all open levels are closed, the lexer emits one `DEDENT` for each, directly after the last `NEWLINE` and before any `BLANK`.
 
 ```argdown
 [Nuclear]: We should build more nuclear power plants.
@@ -182,15 +202,29 @@ No open level has six spaces, so `[Cost]` closes the level of `[Storage]` and jo
 
 An Argdown document is a flat sequence of blocks. Sections are not nested in the grammar: a heading is a one-line block, as in Markdown. How headings determine sections is specified in [§4.5 Sections](#45-sections).
 
+Two blocks are always separated by one or more blank lines.
+
 ```ebnf
+/* Tokens emitted by the lexer (§2.1), not defined by this grammar:
+   FM_OPEN    opening line of the front matter
+   YamlLine   source line of the front matter
+   FM_CLOSE   closing line of the front matter
+   Data       data block: YAML in braces
+   NEWLINE    end of an element line
+   INDENT     opens an indentation level
+   DEDENT     closes an indentation level
+   BLANK      one or more consecutive blank lines */
+S               ::= (#x20 | #x9)+
+Char            ::= #x9 | [#x20-#x10FFFF]   /* any character except line breaks */
+
 /* Document */
 Document        ::= FrontMatter? BLANK? (Block (BLANK Block)*)? BLANK?
 Block           ::= Heading | Reconstruction | RelationList | RelationTree | List
 
-FrontMatter     ::= '===' NEWLINE YamlLine* '===' NEWLINE
+FrontMatter     ::= FM_OPEN YamlLine* FM_CLOSE
 
 /* Headings: the level is the number of '#'; sections are derived */
-Heading         ::= '#'+ S Inline Data? NEWLINE
+Heading         ::= '#'+ S Inline (S? Data)? NEWLINE
 ```
 
 ```argdown
@@ -216,9 +250,9 @@ This document has front matter and four blocks: two headings and two relation tr
 A relation tree is a root element with an indented tree of dialectical relations beneath it. A bare definition such as `[T]: text` or `<A>: text` is a relation tree without children.
 
 ```ebnf
-RelationTree    ::= Element Data? NEWLINE Children?
+RelationTree    ::= Element (S? Data)? NEWLINE Children?
 Children        ::= INDENT Relation+ DEDENT
-Relation        ::= RelSymbol S Element Data? NEWLINE Children?
+Relation        ::= RelSymbol S Element (S? Data)? NEWLINE Children?
 
 RelSymbol       ::= Incoming | Outgoing | Symmetric
 Incoming        ::= '<+' | '<-' | '<_' | '+' | '-' | '_'   /* child → parent */
@@ -284,9 +318,9 @@ A reconstruction is a premise-conclusion structure (PCS), optionally preceded by
 
 ```ebnf
 Reconstruction     ::= (ArgHeader BLANK?)? (PcsStatement+ Inference)+ PcsStatement
-ArgHeader          ::= (ArgumentDef | ArgumentRef) Data? NEWLINE
+ArgHeader          ::= (ArgumentDef | ArgumentRef) (S? Data)? NEWLINE
 PcsStatement       ::= '(' PcsLabel ')' S (StatementDef | StatementRef | AnonStatement)
-                       Data? NEWLINE Children?
+                       (S? Data)? NEWLINE Children?
 PcsLabel           ::= [A-Za-z0-9_]* [0-9]   /* ends with a digit: 1, P1, C_2 */
 
 Inference          ::= InferenceLine InferenceUndercuts?
@@ -294,12 +328,12 @@ InferenceLine      ::= Dashes NEWLINE                                      /* ba
                      | Dashes S InferenceBody S Dashes NEWLINE             /* one line */
                      | Dashes NEWLINE InferenceBody NEWLINE Dashes NEWLINE /* three lines */
 Dashes             ::= '--' '-'*
-InferenceBody      ::= InferenceSpec Data? | Data
+InferenceBody      ::= InferenceSpec (S? Data)? | Data
 InferenceSpec      ::= (PcsStatementRef | SpecChar)+
-SpecChar           ::= Escape | [^{\\\n]     /* plain text, no inline markup */
+SpecChar           ::= Escape | Char         /* plain text, no inline markup */
 PcsStatementRef    ::= '@' PcsLabel          /* '@' not preceded by a letter, digit or '_' */
 InferenceUndercuts ::= INDENT InferenceUndercut+ DEDENT
-InferenceUndercut  ::= ('<_' | '_') S Element Data? NEWLINE Children?
+InferenceUndercut  ::= ('<_' | '_') S Element (S? Data)? NEWLINE Children?
 ```
 
 ```argdown
@@ -334,7 +368,7 @@ this follows from @P1 and @P2 by modus ponens
 
 The *inference spec* is plain text describing the inference. It is not inline Markdown: tags, mentions, statement references and emphasis are not recognized in it. The only structure in a spec are *PCS statement references*: an `@` directly followed by a PCS label, such as `@P1`. A reference refers to a labelled statement of the same reconstruction, not to a statement title. The label is the longest match of `PcsLabel`, so in `@P1,` and `@P1.` the label is `P1`. An `@` directly preceded by a letter, digit or underscore, as in `ann@example1`, does not start a reference.
 
-Escapes work in a spec as in inline text (see Escapes in [§2.1 Lexical layer](#21-lexical-layer)). In a spec, they are needed for a literal `{`, which would otherwise start the data, for a literal `\`, and for a literal `@` before a label: `\@P1` is the text `@P1`.
+Escapes work in a spec as in inline text (see Escapes in [§2.1 Lexical layer](#21-lexical-layer)). In a spec, they are needed for a literal `{` that would otherwise start the data, for a literal `\`, and for a literal `@` before a label: `\@P1` is the text `@P1`.
 
 ```argdown
 (1) P
@@ -397,6 +431,10 @@ The grammar is ambiguous in a few places, mostly because almost any element line
    ```
 
    The text of `[T]` contains `[box]` and `<this>` as plain text; the statement has no relation to a statement `[box]` or an argument `<this>`, and neither node is created.
+
+5. **Markers take precedence over anonymous statements.** An element line that begins with a marker (see [§2.1 Lexical layer](#21-lexical-layer)) is never a relation tree with an anonymous statement at its root. So `# Safety` is a heading, `* Check the figures.` is a list item, and a single line `(1) We should act.` is an error, since it is not part of a complete reconstruction.
+
+6. **Special forms take precedence over plain text.** In inline content and in inference specs, a character is plain text (`Text`, or `Char` in `SpecChar`) only if no other alternative matches at its position. Tags, links and PCS labels extend as far as possible. Whitespace at the beginning or end of inline content or of a spec is not part of it.
 
 #### 2.2.5 Syntactic constraints
 
@@ -470,6 +508,7 @@ The following snippet is well-formed but raises both warnings. `<Climate>` keeps
 ```ebnf
 List            ::= (ListItem NEWLINE)+
 ListItem        ::= ('*' | Number '.') S Inline
+Number          ::= [0-9]+
 ```
 
 ```argdown
@@ -485,13 +524,13 @@ These are two lists. Lists do not contribute to the model: the mention of `[Stor
 #### 2.2.7 Inline layer
 
 ```ebnf
-Inline          ::= (Text | Tag | Mention | Link | Bold | Italic | Escape)+
-Text            ::= /* any character that does not begin another alternative */
-Escape          ::= '\' [^\n]       /* the escaped character is plain text */
-Link            ::= '[' Inline ']' '(' [^)]* ')'   /* Markdown inline link */
+Inline          ::= (Tag | Mention | Link | Escape | Text)+
+Text            ::= Char            /* where no other alternative matches */
+Escape          ::= '\' Char        /* the escaped character is plain text */
+Link            ::= '[' [^#x5D]+ ']' '(' [^)]+ ')'   /* Markdown inline link */
 Tag             ::= '#' (Word | '(' [^)]+ ')')
+Word            ::= ([A-Za-z0-9_] | '-' | [#xA0-#xD7FF] | [#xF900-#xFDCF] | [#xFDF0-#xFFEF])+
 Mention         ::= '@' (StatementRef | ArgumentRef)
-Data            ::= '{' /* YAML flow mapping */ '}'
 ```
 
 ```argdown
@@ -500,7 +539,11 @@ which even @[Storage] concedes. #ecology #(long term)
   <- [Storage]: **Deep** geological storage is safe, \#notatag. {confidence: 0.8}
 ```
 
-The text of `[Waste]` has an italic span, a mention of `[Storage]` and the tags `ecology` and `long term`. The escaped `\#notatag` is plain text. The data `{confidence: 0.8}` are properties of `[Storage]`.
+The text of `[Waste]` has a mention of `[Storage]` and the tags `ecology` and `long term`. The escaped `\#notatag` is plain text. The data `{confidence: 0.8}` are properties of `[Storage]`.
+
+**Emphasis.** Markers of bold and italic text, such as `*` and `_`, have no meaning in the grammar: they are plain text and remain in the statement's text or the argument's gist. A renderer SHOULD display them as emphasis by the rules of [CommonMark](https://spec.commonmark.org).
+
+**Links and tags.** The text of a link ends at the first `]` and its URL at the first `)`, so links do not nest, and a `)` in a URL has to be written as `%29`. There are no tags or mentions inside a link. A tag ends at whitespace and at ASCII punctuation other than `_` and `-`: `#ecology.` is the tag `ecology`, followed by a period.
 
 Inline content contains no references: brackets in it are plain text unless they belong to a mention or a link (see [§2.2.4 Ambiguity resolution](#224-ambiguity-resolution)).
 
