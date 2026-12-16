@@ -74,7 +74,7 @@
 
 ## 1 Summary
 
-This RFC defines Argdown, a plain-text language for reconstructing arguments and debates, independently of any implementation. It specifies four things. The **syntax** has two layers: a lexical layer, given in prose, turns the source text into tokens and resolves comments, includes and indentation; a syntactic layer, given as a W3C-style EBNF grammar, runs over those tokens. The **model** is an abstract data model, written as an Alloy specification. Its nodes are statements and arguments, and they are connected in three layers: an inferential layer of inferences from premises to a conclusion, a logical layer of relations such as equivalence and contradiction between statements, and a dialectical layer of supports, attacks and undercuts. The model stores only what a document asserts. Everything that follows from it is derived, for example whether a support or attack is *anchored* in the declared logical relations. The **mapping from syntax to model** states, construct by construct, which model a document denotes. A document is well-formed if it parses and its model satisfies the model's constraints. The **diagnostics** are warnings and infos about well-formed models that are allowed but possibly flawed. The RFC deliberately leaves semantics open: logical relations have an intended reading, but consistency and entailment are left to extensions such as RFC 0002. Appendix A lists where the RFC departs from Argdown 2.x.
+This RFC defines Argdown, a plain-text language for reconstructing arguments and debates, independently of any implementation. It specifies four things. The **syntax** has two layers: a lexical layer, given in prose, turns the source text into tokens and resolves comments, includes and indentation; a syntactic layer, given as a W3C-style EBNF grammar, runs over those tokens. The **model** is an abstract data model, written as an Alloy specification. Its nodes are statements and arguments, and they are connected in three layers: an inferential layer of inferences from premises to a conclusion and undercuts of these inferences, a logical layer of relations such as equivalence and contradiction between statements, and a dialectical layer of supports and attacks. The model stores only what a document asserts. Everything that follows from it is derived, for example whether a support or attack is *anchored* in the declared logical relations or, for an attack, in an undercut. The **mapping from syntax to model** states, construct by construct, which model a document denotes. A document is well-formed if it parses and its model satisfies the model's constraints. The **diagnostics** are warnings and infos about well-formed models that are allowed but possibly flawed. The RFC deliberately leaves semantics open: logical relations have an intended reading, but consistency and entailment are left to extensions such as RFC 0002. Appendix A lists where the RFC departs from Argdown 2.x.
 
 ## 2 Argdown Syntax
 
@@ -259,8 +259,8 @@ Children        ::= INDENT Relation+ DEDENT
 Relation        ::= RelSymbol S? Element (S? Data)? NEWLINE Children?
 
 RelSymbol       ::= Incoming | Outgoing | Symmetric
-Incoming        ::= '<+' | '<-' | '<_' | '+' | '-' | '_'   /* child → parent */
-Outgoing        ::= '+>' | '->' | '_>'                     /* parent → child */
+Incoming        ::= '<+' | '<-' | '<_' | '+' | '-' | '_'   /* child → parent; '<_', '_': legacy, see §2.2.5 */
+Outgoing        ::= '+>' | '->' | '_>'                     /* parent → child; '_>': legacy, see §2.2.5 */
 Symmetric       ::= '><' | '=='                            /* contradiction, equivalence */
 
 Element         ::= StatementElement | ArgumentElement
@@ -285,12 +285,12 @@ ArgumentRefTitle  ::= (Char - '>')+                /* ends at the first '>' */
 
 **Spaces.** The whitespace after a colon, a relation symbol or a PCS label and before data is optional, except where [§2.1 Lexical layer](#21-lexical-layer) requires it to recognize a marker. `[T]:text` is the same as `[T]: text`.
 
-**Relation symbols.** The bare symbols `+`, `-` and `_` are shorthand for `<+`, `<-` and `<_`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The symmetric symbols `><` and `==` have no direction: they relate parent and child as members of a logical relation. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [§4.3 Dialectical and logical relations](#43-dialectical-and-logical-relations).
+**Relation symbols.** The bare symbols `+` and `-` are shorthand for `<+` and `<-`. Incoming relations point from the child element to its parent; outgoing relations point from the parent to the child. The symmetric symbols `><` and `==` have no direction: they relate parent and child as members of a logical relation. The *parent* of a relation is the element on the line it is indented beneath. Which relations a tree yields is specified in [§4.3 Dialectical and logical relations](#43-dialectical-and-logical-relations).
 
 ```argdown
 [Nuclear]: We should build more nuclear power plants.
   <+ <Climate>: Nuclear power is low-carbon.
-    _ <Lifecycle>: Mining and enrichment emit carbon too.
+    - <Lifecycle>: Mining and enrichment emit carbon too.
   - [Waste]: Nuclear waste stays dangerous for millennia. {source: report}
     <- [Storage]: Deep geological storage is safe.
   -> [Coal]: We should keep coal plants running.
@@ -298,7 +298,7 @@ ArgumentRefTitle  ::= (Char - '>')+                /* ends at the first '>' */
   == [Expand]: Nuclear capacity should grow.
 ```
 
-Read line by line: the argument `<Climate>` supports `[Nuclear]`, and `<Lifecycle>` undercuts `<Climate>`; `[Waste]` attacks `[Nuclear]` and `[Storage]` attacks `[Waste]`; `[Nuclear]` attacks `[Coal]` (an outgoing relation); `[Nuclear]` and `[Phase-out]` are contradictory, and `[Nuclear]` and `[Expand]` are equivalent. The data `{source: report}` belong to `[Waste]`, the element on their line. Undercuts never target statements (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)).
+Read line by line: the argument `<Climate>` supports `[Nuclear]`, and `<Lifecycle>` attacks `<Climate>`; `[Waste]` attacks `[Nuclear]` and `[Storage]` attacks `[Waste]`; `[Nuclear]` attacks `[Coal]` (an outgoing relation); `[Nuclear]` and `[Phase-out]` are contradictory, and `[Nuclear]` and `[Expand]` are equivalent. The data `{source: report}` belong to `[Waste]`, the element on their line.
 
 #### 2.2.2 Relation lists
 
@@ -314,7 +314,7 @@ BinaryLine      ::= ElementRef (S BinarySymbol S ElementRef)+ NEWLINE
 NaryLine        ::= StatementRef (S '|' S StatementRef)+ NEWLINE
                   | StatementRef (S '!' S StatementRef)+ NEWLINE
 ElementRef      ::= StatementRef | ArgumentRef
-BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><' | '=='
+BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><' | '=='   /* '<_', '_>': legacy, see §2.2.5 */
 ```
 
 ```argdown
@@ -326,7 +326,7 @@ BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><' | '=='
 [Rain] ! [Snow] ! [Dry]
 ```
 
-The fourth line is a chain; the last two lines are n-ary lines. As the grammar shows, relation lines contain only references and no data, and they do not mix n-ary symbols with each other or with binary symbols. The bare symbols `+`, `-` and `_` are not binary symbols, since between two elements they have no direction.
+The fourth line is a chain; the last two lines are n-ary lines. As the grammar shows, relation lines contain only references and no data, and they do not mix n-ary symbols with each other or with binary symbols. The bare symbols `+` and `-` are not binary symbols, since between two elements they have no direction.
 
 #### 2.2.3 Reconstructions
 
@@ -349,7 +349,7 @@ SpecChar           ::= Escape | Char         /* plain text, no inline markup */
 PcsStatementRef    ::= '@' PcsLabel          /* '@' not preceded by a letter, digit or '_' */
 Discharge          ::= '-@' PcsLabel         /* at the start of the spec, or after whitespace, '(' or '[' */
 InferenceUndercuts ::= INDENT InferenceUndercut+ DEDENT
-InferenceUndercut  ::= ('<_' | '_') S? Element (S? Data)? NEWLINE Children?
+InferenceUndercut  ::= ('<_' | '_') S? Element (S? Data)? NEWLINE Children?   /* ArgumentElement: legacy, see §2.2.5 */
 ```
 
 ```argdown
@@ -362,7 +362,7 @@ InferenceUndercut  ::= ('<_' | '_') S? Element (S? Data)? NEWLINE Children?
 -- modus ponens --
 (C1) C
   +> [Further claim]
-  _> <Rival argument>
+  -> <Rival argument>
 ```
 
 This reconstruction of `<Modus ponens>` has two premises, one inference and the conclusion (C1). Relations are attached to (P1) and (C1).
@@ -413,7 +413,7 @@ The second inference discharges (1). The argument's premises are (2) and (3); it
 
 A discharge stands at the start of the spec or after whitespace, `(` or `[`. Anywhere else, the `-` is plain text, so `@1-@3` contains two PCS statement references and no discharge. A discharge is not a PCS statement reference: it does not make the assumption a premise of the inference. `-\@1` is plain text.
 
-**Relations.** Relations may be attached to the argument header, where their parent is the argument, and to PCS statements, where it is the statement, not the argument. An inference may be followed by indented incoming undercuts (`<_` or `_`), whose target is the argument of the reconstruction. No other relations may be indented beneath an inference: an inference is never the source or the target of a relation.
+**Relations.** Relations may be attached to the argument header, where their parent is the argument, and to PCS statements, where it is the statement, not the argument. An inference may be followed by indented *undercuts*, written `<_` or, for short, `_`, followed by a statement. An undercut challenges the step from the premises to the conclusion, and its target is the inference. Nothing else may be indented beneath an inference.
 
 ```argdown
 <A>
@@ -421,11 +421,11 @@ A discharge stands at the start of the spec or after whitespace, `(` or `[`. Any
 (1) s1
 (2) s2
 -----
-  <_ <B>
+  <_ [B]
 (3) s3
 ```
 
-Here argument B undercuts argument A (see [§4.4 Arguments and inferences](#44-arguments-and-inferences)). An undercut beneath an inference may also be written beneath the inference's conclusion, the statement directly after the inference. This is convenient when the conclusion carries other relations as well. The following is equivalent to the example above:
+Here statement B undercuts the inference from (1) and (2) to (3) (see [§4.4 Arguments and inferences](#44-arguments-and-inferences)). An undercut beneath an inference may also be written beneath the inference's conclusion, the statement directly after the inference. This is convenient when the conclusion carries other relations as well. The following is equivalent to the example above:
 
 ```argdown
 <A>
@@ -434,10 +434,10 @@ Here argument B undercuts argument A (see [§4.4 Arguments and inferences](#44-a
 (2) s2
 -----
 (3) s3
-  <_ <B>
+  <_ [B]
 ```
 
-An incoming undercut beneath a conclusion thus targets the argument, never the statement. Beneath any other PCS statement, it is an error (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)).
+An undercut beneath a conclusion thus targets the inference, never the statement. Beneath any other PCS statement, it is an error (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)).
 
 How an inference's premises and conclusion are determined is specified in [§4.4 Arguments and inferences](#44-arguments-and-inferences).
 
@@ -484,15 +484,16 @@ The grammar is ambiguous in a few places, mostly because almost any element line
 
 #### 2.2.5 Syntactic constraints
 
-The following constraints are part of the syntax, on top of the grammar. They come in two severities:
+The following constraints are part of the syntax, on top of the grammar. They come in three severities:
 
 - An **error** makes the document syntactically ill-formed.
 - A **warning** leaves the document well-formed. The parser resolves the problem as specified and reports it.
+- An **info** leaves the document well-formed as well. It marks legacy syntax that is supported only for compatibility with Argdown 2.x. The parser reads it as specified and reports it.
 
 | Constraint | Severity | Resolution |
 |---|---|---|
 | **PCS labels are unique.** No two statements in the same reconstruction have the same PCS label. | error | — |
-| **Undercuts do not target statements.** Every undercut targets an argument. So an incoming undercut (`<_` or `_`) is indented beneath an argument, an inference or the conclusion of an inference (where it targets the argument of the reconstruction), never beneath any other statement; an outgoing undercut (`_>`) has an argument as its child; and in a relation line, the target of an undercut (`y` in `x _> y`, `x` in `x <_ y`) is an argument reference. | error | — |
+| **Undercuts do not target statements.** An undercut (`<_` or `_`) is never indented beneath a statement, except beneath the conclusion of an inference, where it targets the inference. Nor is a statement the child of `_>` or, in a relation line, the target of an undercut (`y` in `x _> y`, `x` in `x <_ y`). | error | — |
 | **Logical relations relate statements.** Both sides of `><` and `==`, in a relation tree or a relation line, are statements. | error | — |
 | **N-ary members are distinct.** No statement title occurs more than once in an n-ary line. | error | — |
 | **PCS statement references and discharges point backwards.** Every PCS statement reference `@L` and every discharge `-@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
@@ -501,6 +502,8 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | **Arguments are reconstructed once.** No argument title heads more than one reconstruction. | warning, for each later reconstruction | The first reconstruction determines the argument's inferences; later ones contribute none. |
 | **Indentation is consistent.** The child lines of a block do not mix tabs and spaces in their indentation. | warning, for each block | Each tab counts as one space (see Indentation in [§2.1 Lexical layer](#21-lexical-layer)). |
 | **Dedents return to an open level.** A child line indented less deeply than the current level is indented exactly as deeply as an open level. | warning, for each such child line | The line joins the deepest open level indented less deeply than it (see Indentation in [§2.1 Lexical layer](#21-lexical-layer)). If that is level 0, the document is in error instead. |
+| **Undercuts do not target arguments.** No undercut symbol (`<_`, `_` or `_>`) has an argument as its target, in a relation tree, beneath an argument header or in a relation line. | info, for each such symbol | Legacy syntax. The symbol is read as the attack symbol of the same direction: `<_` as `<-`, `_` as `-`, and `_>` as `->`. |
+| **Undercutters are statements.** The element of an undercut beneath an inference, or beneath its conclusion, is a statement, not an argument. | info, for each such argument | Legacy syntax. The undercut is read as an attack from the argument on the argument of the reconstruction. If the attacking argument is reconstructed, its main conclusion also undercuts the inference; otherwise, the inference is not recorded. |
 
 Each of the following snippets violates one error constraint, in the order of the table.
 
@@ -619,7 +622,7 @@ The model stores only what has been asserted, never what follows from it. Everyt
 
 Constraints that already follow from the signatures are listed at the start of each Constraints part. Warnings and infos about well-formed models are specified separately, in [§5 Diagnostics](#5-diagnostics).
 
-The *entities* of a model are its debate, nodes, inferences, logical relations, dialectical relations and subdebates. Every entity has its own identity and may carry arbitrary metadata. Labels, Markdown strings, tags and metadata properties are *values*: they have no identity of their own and carry no metadata. Extensions of the model MAY add further entities.
+The *entities* of a model are its debate, nodes, inferences, undercuts, logical relations, dialectical relations and subdebates. Every entity has its own identity and may carry arbitrary metadata. Labels, Markdown strings, tags and metadata properties are *values*: they have no identity of their own and carry no metadata. Extensions of the model MAY add further entities.
 
 Values are opaque here. They are atoms, and only whether they are present matters. The one exception is the empty label, which is a distinguished atom.
 
@@ -722,6 +725,15 @@ sig Inference extends Entity {
 }
 ```
 
+An undercut links a statement, the *undercutter*, to an inference. It asserts that, if the undercutter holds, the inference from the premises to the conclusion is blocked. It denies neither the premises nor the conclusion. An undercut is a primitive: it is asserted, not derived from anything else in the model.
+
+```alloy
+sig Undercut extends Entity {
+  undercutter: one Statement,
+  inference:   one Inference
+}
+```
+
 #### 3.3.2 Derivations
 
 The roles of statements within an argument are derived from the argument's inferences *I(a)* alone.
@@ -801,6 +813,7 @@ fun assumes: Node -> Statement {
 By construction:
 
 - Every inference has a non-empty set of premises and exactly one conclusion (the multiplicities `some` and `one`).
+- Every undercut has exactly one statement as its undercutter and targets exactly one inference.
 
 Two facts constrain the shape of a reconstructed argument's premise-conclusion structure. Together they make the main conclusion well defined.
 
@@ -921,7 +934,7 @@ fact logicalArity {
 
 A dialectical relation is a directed edge from a node to a node. Again, the `type` is the subsignature.
 
-Supports and attacks may target any node. An undercut always targets an argument as a whole, whether it is reconstructed or sketched.
+Supports and attacks may target any node. An undercut is not a dialectical relation: it targets an inference and belongs to the inferential layer (see [§3.3 Inferential layer](#33-inferential-layer)).
 
 ```alloy
 abstract sig DialecticalRelation extends Entity {
@@ -929,9 +942,8 @@ abstract sig DialecticalRelation extends Entity {
   target: one Node
 }
 
-sig Support  extends DialecticalRelation {}
-sig Attack   extends DialecticalRelation {}
-sig Undercut extends DialecticalRelation {}  -- targets an argument
+sig Support extends DialecticalRelation {}
+sig Attack  extends DialecticalRelation {}
 ```
 
 #### 3.5.2 Derivations
@@ -939,7 +951,7 @@ sig Undercut extends DialecticalRelation {}  -- targets an argument
 ```alloy
 -- Two dialectical relations have the same type.
 pred sameDialecticalType[r1, r2: DialecticalRelation] {
-  (r1 + r2) in Support or (r1 + r2) in Attack or (r1 + r2) in Undercut
+  (r1 + r2) in Support or (r1 + r2) in Attack
 }
 ```
 
@@ -960,7 +972,7 @@ A node *inherits* the supports and attacks of the statements it gives and assume
 
 `[Storage]` supports a premise of `<Manageable>`, so it inherits a support of `<Manageable>`. The main conclusion of `<Manageable>` attacks `[Risky]`, so `<Manageable>` inherits an attack on `[Risky]`. The same holds if (1) is written `[Waste]: Nuclear waste can be managed.`, which defines a new statement equivalent to the first (see [§4.2 Nodes](#42-nodes)).
 
-Inheritance re-reads a single asserted relation; it never chains two of them. Whether `[A] +> [B] +> [C]` makes A support C depends on how support is read, which this definition leaves open. Undercuts are not inherited.
+Inheritance re-reads a single asserted relation; it never chains two of them. Whether `[A] +> [B] +> [C]` makes A support C depends on how support is read, which this definition leaves open.
 
 ```alloy
 -- n1 -> n2 is in inheritedSupports iff no support from n1 to n2 is
@@ -986,11 +998,6 @@ fun inheritedAttacks: Node -> Node {
 #### 3.5.3 Constraints
 
 ```alloy
--- Undercuts target arguments. Supports and attacks may target any node.
-fact relationTargets {
-  Undercut.target in Argument
-}
-
 -- No dialectical relation connects a statement to itself.
 fact noStatementSelfLoop {
   all r: DialecticalRelation | r.source in Statement implies r.source != r.target
@@ -999,15 +1006,15 @@ fact noStatementSelfLoop {
 
 ### 3.6 Anchoring
 
-Anchoring connects the three layers. The dialectical layer is asserted independently of the inferential and logical layers: a support or attack is a primitive, not a consequence of anything else in the model. Anchoring asks whether the rest of the model backs it up. A support or attack is *anchored* if it is anchored in a *logical fact*, an equivalence or conflict between statements that follows from the logical relations declared in the model.
+Anchoring connects the three layers. The dialectical layer is asserted independently of the inferential and logical layers: a support or attack is a primitive, not a consequence of anything else in the model. Anchoring asks whether the rest of the model backs it up. A support or attack is *anchored* if it is anchored in a *logical fact*, an equivalence or conflict between statements that follows from the logical relations declared in the model. An attack may also be anchored in an *undercut*.
 
-Anchoring lifts the equivalence and conflict of statements, derived in the logical layer, to nodes: a source supports (attacks) a target if what the source gives is equivalent to (conflicts with) something the target assumes.
+Anchoring lifts the equivalence and conflict of statements, derived in the logical layer, to nodes: a source supports (attacks) a target if what the source gives is equivalent to (conflicts with) something the target assumes. A source also attacks an argument if what it gives undercuts one of the argument's inferences.
 
-Anchoring is derived, never stored. It covers supports and attacks; undercuts are never anchored. Anchoring adds no entities and no constraints; it consists of derivations only.
+Anchoring is derived, never stored. It covers supports and attacks. Undercuts may anchor an attack, but are not anchored themselves. Anchoring adds no entities and no constraints; it consists of derivations only.
 
 #### 3.6.1 Anchored relations
 
-Anchoring compares what a source *gives* with what a target *assumes* (see [§3.3 Inferential layer](#33-inferential-layer)).
+Anchoring in logical facts compares what a source *gives* with what a target *assumes* (see [§3.3 Inferential layer](#33-inferential-layer)).
 
 A *logical fact* is the fact that two statements are equivalent, or that they conflict, as derived in [§3.4 Logical layer](#34-logical-layer). A logical fact may be complex: it may rest on several logical relations, such as a chain of `equivalent` relations. (The term is unrelated to Alloy's `fact`, which states a constraint; this document always writes "logical fact" in full.)
 
@@ -1027,7 +1034,37 @@ fun attackAnchoredIn[n1, n2: Node]: Statement -> Statement {
 }
 ```
 
-A support or attack between two distinct nodes is anchored if it is anchored in some logical fact. A relation from a node to itself is never anchored.
+An attack from *n1* to an argument *n2* is *anchored in* an undercut of one of *n2*'s inferences if *n1* gives a statement equivalent to the undercutter.
+
+```alloy
+-- The undercuts an attack from n1 to n2 is anchored in: n1 gives a
+-- statement equivalent to the undercutter, and n2 contains the inference.
+fun attackAnchoredInUndercut[n1, n2: Node]: set Undercut {
+  { u: Undercut | u.undercutter in n1.gives.equivalence
+              and u.inference in (n2 & Argument).inferences }
+}
+```
+
+```argdown
+<Climate>
+
+(1) Nuclear power is low-carbon.
+-----
+  <_ [Alternatives]
+(2) We should build more nuclear power plants.
+
+<Renewables>
+
+(1) Wind and solar power are low-carbon and cheaper than nuclear power.
+-----
+(2) [Alternatives]: There are cheaper low-carbon alternatives to nuclear power.
+
+<Renewables> -> <Climate>
+```
+
+`[Alternatives]` does not conflict with the premise of `<Climate>`, but undercuts its inference. Since `[Alternatives]` is the main conclusion of `<Renewables>`, the attack from `<Renewables>` to `<Climate>` is anchored in this undercut.
+
+A support between two distinct nodes is anchored if it is anchored in some logical fact, and an attack if it is anchored in some logical fact or undercut. A relation from a node to itself is never anchored.
 
 ```alloy
 -- n1 -> n2 is in anchoredSupports iff a support from n1 to n2 is anchored.
@@ -1037,15 +1074,16 @@ fun anchoredSupports: Node -> Node {
 
 -- n1 -> n2 is in anchoredAttacks iff an attack from n1 to n2 is anchored.
 fun anchoredAttacks: Node -> Node {
-  { n1, n2: Node | n1 != n2 and some attackAnchoredIn[n1, n2] }
+  { n1, n2: Node | n1 != n2
+      and (some attackAnchoredIn[n1, n2] or some attackAnchoredInUndercut[n1, n2]) }
 }
 ```
 
-So an attack on an argument is anchored only through the argument's premises. A rebuttal of an argument's main conclusion is anchored as an attack on that statement.
+So an attack on an argument is anchored only through the argument's premises or inferences. A rebuttal of an argument's main conclusion is anchored as an attack on that statement.
 
 #### 3.6.2 Promised relations
 
-Only logical facts anchor a relation. A dialectical relation between statements never anchors another dialectical relation, but it may *promise* it.
+Only logical facts and undercuts anchor a relation. A dialectical relation between statements never anchors another dialectical relation, but it may *promise* it.
 
 ```argdown
 <Manageable>
@@ -1119,7 +1157,7 @@ Comparing asserted with anchored relations assigns every support or attack betwe
 | **unanchored** | yes | no, not promised, and neither source nor target is a sketched argument |
 | **undetermined** | yes | no, because the source or the target is a sketched argument |
 
-A sketched argument gives and assumes nothing, so relations to or from it cannot be anchored; they are undetermined rather than unanchored. Several asserted relations with the same type, source and target share one status. A parser or editor MAY assert implicit relations.
+A sketched argument gives and assumes nothing and has no inferences, so relations to or from it cannot be anchored; they are undetermined rather than unanchored. Several asserted relations with the same type, source and target share one status. A parser or editor MAY assert implicit relations.
 
 ```alloy
 -- An asserted support or attack is anchored.
@@ -1232,14 +1270,14 @@ Each binary symbol yields one relation between two elements. In a relation tree,
 | `+>` | `Support` | parent → child | `x` → `y` |
 | `<-`, `-` | `Attack` | child → parent | `y` → `x` |
 | `->` | `Attack` | parent → child | `x` → `y` |
-| `<_`, `_` | `Undercut` | child → parent; beneath an inference or its conclusion: child → the reconstruction's argument | `y` → `x` |
-| `_>` | `Undercut` | parent → child | `x` → `y` |
 | `><` | `Contradictory` | members: parent, child | members: `x`, `y` |
 | `==` | `Equivalent` | members: parent, child | members: `x`, `y` |
 | `\|` | `Exhaustive` | — | members: all elements of the line |
 | `!` | `Exclusive` | — | members: all elements of the line |
 
 An arrow *a* → *b* is a relation with source *a* and target *b*. So `[A] +> [B]` and `[B] <+ [A]` both denote a support from A to B.
+
+Undercuts of inferences are mapped in [§4.4 Arguments and inferences](#44-arguments-and-inferences). How other uses of the undercut symbols are read is specified in [§2.2.5 Syntactic constraints](#225-syntactic-constraints).
 
 Each occurrence of a binary symbol, and each n-ary line, yields a new relation entity, so writing the same relation twice yields two relations.
 
@@ -1249,7 +1287,7 @@ Each occurrence of a binary symbol, and each n-ary line, yields a new relation e
 
 ### 4.4 Arguments and inferences
 
-**Argument.** A reconstruction with an argument header denotes the argument named in the header. A reconstruction without one denotes a new `Argument` of its own, with the empty label. If several reconstructions have headers with the same title, the first in document order determines the argument's inferences, and later ones raise a warning (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)). The statements and relations of a later reconstruction are still mapped as usual; only its inferences are not mapped.
+**Argument.** A reconstruction with an argument header denotes the argument named in the header. A reconstruction without one denotes a new `Argument` of its own, with the empty label. If several reconstructions have headers with the same title, the first in document order determines the argument's inferences, and later ones raise a warning (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)). The statements and relations of a later reconstruction are still mapped as usual; only its inferences and their undercuts are not mapped.
 
 **Statements.** Each PCS statement denotes a statement, by the rules in [§4.2 Nodes](#42-nodes). PCS labels are local to the reconstruction and are not part of the model.
 
@@ -1261,7 +1299,7 @@ Each occurrence of a binary symbol, and each n-ary line, yields a new relation e
 - It *discharges* the statements named by the discharges in the spec. Discharges have no effect on its premises: an inference with discharges but no PCS statement references has the default premises of the previous rule.
 - The inference spec, if present, and the entries of its `Data` are properties of the inference.
 
-**Undercuts beneath inferences.** Each incoming undercut indented beneath an inference, or beneath the conclusion of an inference, denotes an `Undercut` whose source is the element on its line and whose target is the argument the reconstruction denotes. The inference is not recorded: placing the undercut beneath it shows the reader which step it is meant to challenge, but the undercut targets the argument as a whole. Its children are mapped as in a relation tree.
+**Undercuts.** Each undercut indented beneath an inference, or beneath the conclusion of an inference, denotes an `Undercut` whose undercutter is the statement on its line and whose inference is that inference. Its children are mapped as in a relation tree, with the statement as their parent.
 
 The argument's `inferences` are the inferences of the reconstruction. The main conclusion is not stored: it is derived as the argument's single final conclusion (see [§3.3 Inferential layer](#33-inferential-layer)). In a reconstruction without PCS statement references, this is the last statement.
 
@@ -1360,6 +1398,7 @@ Diagnostics are ordered like the model: by the layer whose content they check. A
 | `duplicateInference` | INFO | an inference with the same premises, discharges and conclusion as another |
 | `dischargedPremise` | WARNING | a premise of an argument that one of its inferences discharges |
 | `multiplePremisesWithDischarge` | INFO | an inference with a discharge and more than one premise |
+| `duplicateUndercut` | INFO | an undercut with the same undercutter and inference as another |
 | **Logical layer** | | |
 | `duplicateLogicalRelation` | INFO | a relation with the same type and members as another |
 | `equivalentAndContradictory` | WARNING | two statements that are both equivalent and contradictory |
@@ -1390,9 +1429,10 @@ pred duplicateLabel[n: Node] {
   some m: Node - n | m.label = n.label
 }
 
--- INFO. A statement occurs in no inference, relation or subdebate.
+-- INFO. A statement occurs in no inference, undercut, relation or subdebate.
 pred isolatedStatement[s: Statement] {
   s not in Inference.(premises + discharges + conclusion)
+  s not in Undercut.undercutter
   s not in LogicalRelation.members
   s not in DialecticalRelation.(source + target)
   s not in Subdebate.members
@@ -1432,6 +1472,14 @@ pred dischargedPremise[a: Argument] {
 -- Not all of them need to depend on the assumption.
 pred multiplePremisesWithDischarge[i: Inference] {
   some i.discharges and not one i.premises
+}
+
+-- INFO. Another undercut has the same undercutter and inference.
+pred duplicateUndercut[u: Undercut] {
+  some x: Undercut - u {
+    x.undercutter = u.undercutter
+    x.inference   = u.inference
+  }
 }
 ```
 
@@ -1547,7 +1595,7 @@ Several reconstructions of the same argument are an error in 2.x and a warning h
 
 ### A.2 What 2.x accepts and RFC 0001 rejects
 
-**Undercuts of statements.** 2.x accepts an undercut beneath any statement. Beneath a statement outside a reconstruction, and beneath a premise before the first inference, it undercuts the statement. Beneath a later premise, it undercuts the inference *before* that premise, which is rarely what the author meant. RFC 0001 makes both an error: an undercut targets an argument (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)). Beneath a conclusion, both versions accept the undercut, but they read it differently (see [§A.3 Same source, different reading](#a3-same-source-different-reading)).
+**Undercuts of statements.** 2.x accepts an undercut beneath any statement. Beneath a statement outside a reconstruction, and beneath a premise before the first inference, it undercuts the statement. Beneath a later premise, it undercuts the inference *before* that premise, which is rarely what the author meant. RFC 0001 makes both an error: an undercut targets an inference (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)). Beneath an inference or its conclusion, both versions read an undercut as targeting that inference.
 
 **Duplicate PCS labels.** 2.x ignores the numbers of PCS statements, so two statements in a reconstruction may both be `(1)`. In RFC 0001, labels can be referenced, as in `@1`, and have to be unique.
 
@@ -1565,7 +1613,8 @@ Several reconstructions of the same argument are an error in 2.x and a warning h
 | a `//` comment that ends the document, without a line break after it | text | a comment |
 | `@include(file)` | replaced anywhere, by the file's text as is | replaced only on a line of its own; the included file's front matter is dropped |
 | `.~.`, `:v:` and other shortcodes | replaced by a symbol (`¬`, `∨`) in the model | plain text in the model; a renderer may replace them |
-| an incoming undercut (`<_`, `_`) beneath an inference or its conclusion | undercuts that inference | undercuts the argument of the reconstruction as a whole |
+| an undercut whose target is an argument, as in `<B> _> <A>` | undercuts the argument or, if it is reconstructed, its last inference | legacy syntax, reported as an info: an attack on the argument |
+| an argument that undercuts an inference, as in `<_ <B>` beneath it | an undercut from the argument | legacy syntax, reported as an info: an attack on the argument of the reconstruction, and an undercut of the inference by the main conclusion of `<B>`, if `<B>` is reconstructed |
 | inference text, as in `-- Modus ponens, Modus tollens --` | a comma-separated list of rule names, with inline markup | one plain-text spec; `@` and a label, such as `@1` or `@P1`, refers to the statement with that label, and `-@1` discharges it; both are an error if there is no such statement before the inference |
 | `--- text ---`, with more than two opening dashes | the additional dashes belong to the text | the dashes are not part of the spec |
 | a continuation line that begins with `== ` | text | an equivalence, or an error |
@@ -1581,9 +1630,10 @@ The 2.x model groups statements into *equivalence classes* by title and adjusts 
 
 - **Repeated definitions.** In 2.x, all definitions of `[T]` belong to one equivalence class: the map shows one node, the *last* definition supplies its text (unless one is marked `isCanonical`), and data and tags of all occurrences are merged. In RFC 0001, each definition is a statement of its own, linked to the first by an `equivalent` relation; references denote the *first* definition, each statement keeps its own data and tags, and `duplicateLabel` warns about the shared label.
 - **Repeated argument definitions.** In 2.x the last gist is shown; in RFC 0001 the first gist counts, and later ones raise a warning.
-- **Relations of reconstructed arguments.** 2.x moves the outgoing relations of a reconstructed argument to its main conclusion, and an undercut of the argument to its last inference. RFC 0001 keeps them as written: the argument is the source, and the undercut targets the argument as a whole. More generally, 2.x undercuts target inferences, while in RFC 0001 they always target arguments.
+- **Relations of reconstructed arguments.** 2.x moves the outgoing relations of a reconstructed argument to its main conclusion, and an undercut of the argument to its last inference. RFC 0001 keeps the argument as the source, and reads the undercut as an attack on the argument (see [§A.3 Same source, different reading](#a3-same-source-different-reading)).
+- **Undercuts.** In 2.x, an undercut is a relation like support and attack, and its source may be an argument. In RFC 0001, it belongs to the inferential layer and links a statement to an inference.
 - **Repeated relations.** 2.x merges relations with the same type, source and target. In RFC 0001, each occurrence is a relation of its own, and `duplicateDialecticalRelation` and `duplicateLogicalRelation` report them.
-- **Derived relations.** The 2.x map draws a support between two arguments when the conclusion of one is a premise of the other, and moves a statement's relations onto the arguments that contain it, if the statement is not drawn itself. In RFC 0001, the first are *implicit relations* (see [§3.6 Anchoring](#36-anchoring)), and the second are *inherited relations* (see [§3.5 Dialectical layer](#35-dialectical-layer)). Both are derived, not asserted, and a tool may draw them. 2.x also moves a statement's undercuts onto the arguments that conclude it; RFC 0001 does not inherit undercuts.
+- **Derived relations.** The 2.x map draws a support between two arguments when the conclusion of one is a premise of the other, and moves a statement's relations onto the arguments that contain it, if the statement is not drawn itself. In RFC 0001, the first are *implicit relations* (see [§3.6 Anchoring](#36-anchoring)), and the second are *inherited relations* (see [§3.5 Dialectical layer](#35-dialectical-layer)). Both are derived, not asserted, and a tool may draw them. 2.x also moves a statement's undercuts onto the arguments that conclude it; in RFC 0001, these arguments implicitly attack the argument whose inference is undercut.
 - **Strict mode.** The 2.x `strict` mode reads a support between statements as entailment and an attack as contrariety. RFC 0001 has no such mode: contrariety is written `[A] ! [B]`, and a support between statements remains a support.
 - **Sections.** In 2.x, each node belongs to exactly one section, by default the one of its first definition. In RFC 0001, a subdebate contains every node that occurs under its heading, so subdebates may overlap.
 - **Untitled nodes.** 2.x gives them generated titles such as "Untitled 1". RFC 0001 gives them the empty label; an untitled argument raises `emptyArgumentLabel`.
@@ -1658,6 +1708,20 @@ check nestingIsAcyclic {
 run anchoredArgumentAttack {
   some r: Attack | r.source + r.target in Argument and anchored[r]
 } for 5 but 12 Entity
+
+-- An argument attacks another argument, and the attack is anchored in an
+-- undercut, but in no logical fact.
+run undercutAnchoredAttack {
+  some r: Attack | r.source + r.target in Argument and anchored[r]
+    and no attackAnchoredIn[r.source, r.target]
+} for 5 but 12 Entity
+
+-- An attack from the undercutter of an inference to an argument that
+-- contains the inference is anchored. Expect no counterexample.
+check undercutsYieldAttacks {
+  all u: Undercut, a: Argument | u.inference in a.inferences
+    implies u.undercutter -> a in anchoredAttacks
+} for 5 but 10 Entity
 
 -- An implicit support between two arguments.
 run implicitArgumentSupport {
