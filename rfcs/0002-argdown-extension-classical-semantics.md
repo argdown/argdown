@@ -14,7 +14,7 @@
 
 The Argdown model (RFC 0001) gives logical relations an intended reading, but no semantics: nothing in it says which truth values, if any, statements can have, nor which combinations of them a model allows. Classical semantics supplies one. Every statement is read as a propositional atom that is either true or false, and every logical relation and every inference as a constraint on these truth values. On that basis, this document defines when a debate is consistent, which statements entail or exclude each other, and a stronger, classical form of anchoring. It also adds *positions*: the statements a proponent accepts and rejects, and whether they cohere with the debate.
 
-Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. Classical semantics thus assumes that every inference in the model is valid.
+Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. An inference that discharges assumptions is read as if each of its premises were conditional on the discharged assumptions it depends on. Classical semantics thus assumes that every inference in the model is valid.
 
 Positions are entities and are stored with the model. Everything else defined here is, like anchoring, derived and never stored. The Alloy blocks of this document extend the Alloy module of RFC 0001 and use its names; [Appendix A: Checking the specification](#appendix-a-checking-the-specification) explains how to run them together and holds the commands that test them.
 
@@ -43,7 +43,42 @@ A valuation *satisfies* a logical relation if it gives the relation's members th
 | `exclusive` | at most one member is true | ¬(*si* ∧ *sj*) for all *i* < *j* |
 | `exhaustive` | at least one member is true | *s1* ∨ … ∨ *sn* |
 
-It satisfies an inference if it makes the conclusion true or some premise false: (∧ premises) → conclusion.
+It satisfies an inference that discharges nothing if it makes the conclusion true or some premise false: (∧ premises) → conclusion.
+
+If an inference discharges assumptions, each premise that depends on some of them is replaced by a conditional: instead of *u*, the inference requires that *u* is true if these assumptions are. What a premise depends on is determined within an argument (RFC 0001, §3.3.2), so an inference is read relative to an argument that contains it. An inference of an argument *a* with the premises *U*, the discharged assumptions *D* and the conclusion *c* yields the constraint
+
+> ⋀ { ⋀(*D* ∩ *Dep*(*u*)) → *u* : *u* ∈ *U* } → *c*
+
+where *Dep*(*u*) is the set of statements that *u* depends on in *a*. If *D* ∩ *Dep*(*u*) is empty, the premise is just *u*, so without discharges this is the constraint above.
+
+```argdown
+<Conditional proof>
+
+(1) A
+(2) If A then B
+(3) If B then C
+-----
+(4) C
+-- conditional proof, -@1 --
+(5) If A then C
+
+<Reductio>
+
+(1) A
+(2) If A then B
+-----
+(3) B
+(4) Not B
+-- reductio ad absurdum, -@1 --
+(5) Not A
+```
+
+| Argument | First inference | Second inference |
+|---|---|---|
+| `<Conditional proof>` | ((1) ∧ (2) ∧ (3)) → (4) | ((1) → (4)) → (5) |
+| `<Reductio>` | ((1) ∧ (2)) → (3) | (((1) → (3)) ∧ (4)) → (5) |
+
+In `<Reductio>`, (4) does not depend on the assumption (1), so it is not made conditional on it. The conditionals are material and occur only in the constraints; they are not statements of the model.
 
 ```alloy
 -- v satisfies a logical relation.
@@ -55,9 +90,13 @@ pred satisfiesRelation[v: Valuation, l: LogicalRelation] {
   l in Exhaustive    implies some (l.members & v.trueStatements)
 }
 
--- v satisfies an inference: if all premises are true, so is the conclusion.
-pred satisfiesInference[v: Valuation, i: Inference] {
-  i.premises in v.trueStatements implies i.conclusion in v.trueStatements
+-- v satisfies inference i of argument a: if every premise is true, given
+-- the discharged assumptions it depends on, so is the conclusion.
+pred satisfiesInference[v: Valuation, a: Argument, i: Inference] {
+  (all u: i.premises |
+    (i.discharges & u.(dependsOn[a])) in v.trueStatements
+      implies u in v.trueStatements)
+  implies i.conclusion in v.trueStatements
 }
 ```
 
@@ -68,16 +107,22 @@ Two sets of constraints are used:
 - The **logical theory** *T_L* consists of all logical relations of the model.
 - The **debate theory** *T_D* consists of all logical relations and all inferences.
 
+In *T_D*, each inference is read relative to every argument that contains it. An inference that belongs to no argument is read as (∧ premises) → conclusion; documents do not give rise to such inferences (RFC 0001, §4.4).
+
 ```alloy
 -- The two theories of a model.
 abstract sig Theory {}
 one sig LogicalTheory, DebateTheory extends Theory {}
 
 -- v satisfies theory t: it satisfies every logical relation and, for the
--- debate theory, every inference.
+-- debate theory, every inference, read within each of its arguments.
 pred satisfies[v: Valuation, t: Theory] {
   all l: LogicalRelation | satisfiesRelation[v, l]
-  t = DebateTheory implies all i: Inference | satisfiesInference[v, i]
+  t = DebateTheory implies {
+    all a: Argument, i: a.inferences | satisfiesInference[v, a, i]
+    all i: Inference - Argument.inferences |
+      i.premises in v.trueStatements implies i.conclusion in v.trueStatements
+  }
 }
 ```
 
@@ -93,6 +138,8 @@ pred consistent[t: Theory] {
   some v: Valuation | satisfies[v, t]
 }
 ```
+
+The debate theory entails that the premises of an argument together imply its main conclusion, provided the argument's inferences are not cyclic. More generally, it entails of every statement *s* in the argument that what *s* depends on implies *s*. Discharged assumptions that are not premises are not needed: in `<Reductio>`, (2) and (4) alone imply (5).
 
 ## 4 Relations between statements
 
@@ -320,34 +367,82 @@ check equivalenceIsSound {
   all v: Valuation | satisfies[v, LogicalTheory] implies
     all s1, s2: Statement | s1 -> s2 in equivalence implies
       (s1 in v.trueStatements iff s2 in v.trueStatements)
-} for 2 but 3 Statement, 12 Entity
+} for 2 but 3 Statement, 10 Entity
 
 -- Conflict, as derived in RFC 0001, is classically sound.
 check conflictIsSound {
   all v: Valuation | satisfies[v, LogicalTheory] implies
     no s1, s2: Statement |
       s1 -> s2 in conflicts and s1 + s2 in v.trueStatements
-} for 2 but 3 Statement, 12 Entity
+} for 2 but 3 Statement, 10 Entity
 ```
 
-The remaining commands assume `allValuations` and limit the model to three statements, for which eight valuations suffice.
+The premises of an acyclic argument imply its main conclusion under the debate theory. This too holds for each valuation separately.
 
 ```alloy
--- Classical anchoring extends anchoring.
-check classicalAnchoringExtendsAnchoring {
-  allValuations implies {
-    anchoredSupports in classicallyAnchoredSupports[DebateTheory]
-    anchoredAttacks  in classicallyAnchoredAttacks[DebateTheory]
-  }
-} for 2 but 3 Statement, 8 Valuation, 10 Entity
+-- The debate theory entails that an argument's premises imply its main
+-- conclusion.
+check premisesImplyMainConclusion {
+  all v: Valuation, a: Argument |
+    satisfies[v, DebateTheory] and not cyclicInferences[a]
+      and premisesOf[a] in v.trueStatements
+    implies finalConclusionsOf[a] in v.trueStatements
+} for 2 but 5 Statement, 3 Inference, 1 Argument, 1 Valuation, 10 Entity
 
+-- A conditional proof. The premise is true, all other statements are
+-- false. Only the discharge rules this valuation out: the conclusion of
+-- each inference is true whenever its premises are.
+run conditionalProof {
+  some v: Valuation, a: Argument, disj i, j: a.inferences,
+      disj x, p, m, c: Statement {
+    i.premises = x + p and no i.discharges and i.conclusion = m
+    j.premises = m and j.discharges = x and j.conclusion = c
+    premisesOf[a] = p
+    v.trueStatements = p
+    all k: a.inferences |
+      k.premises in v.trueStatements implies k.conclusion in v.trueStatements
+    not satisfies[v, DebateTheory]
+  }
+} for 2 but 4 Statement, 8 Entity
+
+-- A reductio. The assumption contradicts the main conclusion, and only
+-- one of the two last premises depends on it.
+run reductio {
+  some v: Valuation, a: Argument, disj i, j: a.inferences,
+      disj x, p, m, n, c: Statement {
+    i.premises = x + p and no i.discharges and i.conclusion = m
+    j.premises = m + n and j.discharges = x and j.conclusion = c
+    premisesOf[a] = p + n
+    some l: Contradictory | l.members = x + c
+    satisfies[v, DebateTheory]
+    premisesOf[a] in v.trueStatements
+  }
+} for 2 but 5 Statement, 10 Entity
+```
+
+Classical anchoring extends anchoring. Both compare what nodes give and assume, and differ only in the facts they use. So it suffices that every fact of RFC 0001 is also a classical fact under *T_D*. Again, a counterexample would be a single valuation.
+
+```alloy
+-- Equivalent statements imply each other, and conflicting statements are
+-- contrary, relative to the debate theory.
+check classicalAnchoringExtendsAnchoring {
+  all s1, s2: Statement {
+    s1 -> s2 in equivalence implies classicallyImplies[DebateTheory, s1, s2]
+    s1 -> s2 in conflicts implies classicallyContrary[DebateTheory, s1, s2]
+  }
+} for 2 but 3 Statement, 1 Valuation, 10 Entity
+```
+
+The remaining commands assume `allValuations` and limit the model to two or three statements, for which four or eight valuations suffice.
+
+```alloy
 -- A consistent debate with a support that is classically anchored,
 -- but not anchored.
 run classicalOnlySupport {
   allValuations
   consistent[DebateTheory]
   some (classicallyAnchoredSupports[DebateTheory] - anchoredSupports)
-} for 2 but 3 Statement, 8 Valuation, 12 Entity
+} for 2 but 2 Statement, 4 Valuation, 6 Entity
 
 -- A position that is coherent with the logical theory, but becomes
 -- incoherent once the inferences are taken into account.
@@ -356,7 +451,7 @@ run incoherentThroughInferences {
   consistent[DebateTheory]
   some q: Position |
     coherent[LogicalTheory, q] and not coherent[DebateTheory, q]
-} for 2 but 3 Statement, 8 Valuation, 12 Entity
+} for 2 but 3 Statement, 8 Valuation, 10 Entity
 
 -- A complete, coherent position is extended by exactly one valuation
 -- that satisfies the debate theory.
@@ -364,5 +459,5 @@ check completeCoherentPositionsAreValuations {
   allValuations implies all q: Position |
     complete[q] and coherent[DebateTheory, q] implies
       one v: Valuation | satisfies[v, DebateTheory] and extendsPosition[v, q]
-} for 2 but 3 Statement, 8 Valuation, 12 Entity
+} for 2 but 3 Statement, 8 Valuation, 10 Entity
 ```
