@@ -39,7 +39,7 @@ Argdown 3.0 is a rewrite of the Argdown toolchain. Its central idea is **specifi
 
 1. **Explicit specifications.** The syntax, the model, the mapping between them and the diagnostics are specified in RFC 0001; reasoning beyond it is specified in extensions. Tools in other languages, datasets and LLM pipelines can then implement against the RFCs instead of against `@argdown/core`.
 2. **Separation of concerns.** Argdown 2.x mixes parsing, model building, reasoning and presentation. In 3.0, each layer has one job and a defined interface to the next.
-3. **Backwards compatibility.** Every document that Argdown 2.x accepts MUST be accepted by Argdown 3.0, and SHOULD produce the same argument map. Where 3.0 has to deviate, the deviation is documented, and it is reported to the user as a diagnostic rather than as a hard error (RFC 0008 §7).
+3. **Backwards compatibility.** Every document that Argdown 2.x accepts is read the same way by Argdown 3.0, unless Appendix A of RFC 0001 lists the deviation.
 4. **Better tooling.** Incremental, error-tolerant parsing for editors and the language server, and highlighting in common editors.
 
 ### Layers
@@ -76,8 +76,8 @@ The model in the middle does not depend on the syntax. Another syntax, such as a
 ### Order of work
 
 1. **Specify** (now). Finish RFC 0001 (Gregor Betz) and RFC 0008 (Lucas Wiese) to `Under review`. Extensions such as RFC 0002 can follow independently.
-2. **Conformance corpus.** Extract test cases from the 2.x test suite and documentation into a conformance corpus in tree-sitter's test format.
-3. **Reference parser.** Write a tree-sitter grammar that passes the corpus (RFC 0008).
+2. **Conformance corpus.** Extract test cases from the 2.x test suite and documentation into a conformance corpus: pairs of a document and the model and diagnostics it has to produce.
+3. **Reference parser.** Write a tree-sitter grammar (RFC 0008). Its syntax trees are tested separately from the corpus.
 4. **Model builder and plugins.** Map the CST to the model, then implement validation and reasoning as plugins.
 5. **Migrate.** Port the existing exports, map views, the language server and the editor integrations.
 
@@ -172,4 +172,4 @@ RFC 0008 proposes [tree-sitter](https://tree-sitter.github.io) as the reference 
 
 `grammar.js` is not written by hand. It is **generated deterministically** from the EBNF in RFC 0001, with one tree-sitter rule per EBNF production and the same names (RFC 0008 §4.5). The candidate tool is [tree-sitter-ebnf-generator](https://github.com/eatkins/tree-sitter-ebnf-generator). If it is not sufficient, a generator script of our own is written. Language models are not used for this step. RFC 0001 is then the only place where the grammar is edited.
 
-The **conformance corpus** checks the result, including the hand-written scanner. It is a set of examples, each consisting of an input and its expected syntax tree, and it uses tree-sitter's own test format. If the specification and the parser disagree on an example, one of them has a bug.
+The **conformance corpus** checks the result. It is a set of examples, each consisting of a document and the model and diagnostics that RFC 0001 specifies for it, so it applies to every implementation, whatever parser it uses. The syntax trees of the reference parser, including its hand-written scanner, are tested separately, in tree-sitter's own test format. If the specification and the parser disagree on an example, one of them has a bug.
