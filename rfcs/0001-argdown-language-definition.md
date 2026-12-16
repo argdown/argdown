@@ -344,9 +344,10 @@ InferenceLine      ::= BareDashes NEWLINE
 BareDashes         ::= '----' '-'*
 Dashes             ::= '--' '-'*             /* always a whole run of dashes */
 InferenceBody      ::= InferenceSpec (S? Data)? | Data
-InferenceSpec      ::= (PcsStatementRef | SpecChar)+
+InferenceSpec      ::= (Discharge | PcsStatementRef | SpecChar)+
 SpecChar           ::= Escape | Char         /* plain text, no inline markup */
 PcsStatementRef    ::= '@' PcsLabel          /* '@' not preceded by a letter, digit or '_' */
+Discharge          ::= '-@' PcsLabel         /* at the start of the spec, or after whitespace, '(' or '[' */
 InferenceUndercuts ::= INDENT InferenceUndercut+ DEDENT
 InferenceUndercut  ::= ('<_' | '_') S? Element (S? Data)? NEWLINE Children?
 ```
@@ -381,7 +382,7 @@ this follows from @P1 and @P2 by modus ponens
 (C1) C
 ```
 
-The *inference spec* is plain text describing the inference. It is not inline Markdown: tags, mentions, statement references and emphasis are not recognized in it. The only structure in a spec are *PCS statement references*: an `@` directly followed by a PCS label, such as `@P1`. A reference refers to a labelled statement of the same reconstruction, not to a statement title. The label is the longest match of `PcsLabel`, so in `@P1,` and `@P1.` the label is `P1`. An `@` directly preceded by a letter, digit or underscore, as in `ann@example1`, does not start a reference.
+The *inference spec* is plain text describing the inference. It is not inline Markdown: tags, mentions, statement references and emphasis are not recognized in it. The only structure in a spec are PCS statement references and discharges. A *PCS statement reference* is an `@` directly followed by a PCS label, such as `@P1`. It refers to a labelled statement of the same reconstruction, not to a statement title. The label is the longest match of `PcsLabel`, so in `@P1,` and `@P1.` the label is `P1`. An `@` directly preceded by a letter, digit or underscore, as in `ann@example1`, does not start a reference.
 
 Escapes work in a spec as in inline text (see Escapes in [§2.1 Lexical layer](#21-lexical-layer)). In a spec, they are needed for a literal `{` that would otherwise start the data, for a literal `\`, and for a literal `@` before a label: `\@P1` is the text `@P1`.
 
@@ -393,6 +394,24 @@ Escapes work in a spec as in inline text (see Escapes in [§2.1 Lexical layer](#
 ```
 
 The spec of this inference is the text "modus ponens from @1 and @2, written {MP} in @1's source", with two PCS statement references, to (1) and (2). The data `{logic: propositional}` belong to the inference.
+
+**Discharging assumptions.** Some arguments assume a statement only for the sake of the argument: a conditional proof assumes *A*, derives *C* and concludes that if *A* then *C*; a reductio assumes a statement to refute it. The inference that no longer rests on the assumption *discharges* it. A *discharge* is written `-@` directly followed by the PCS label of the assumption:
+
+```argdown
+<Conditional proof>
+
+(1) A
+(2) If A then B
+(3) If B then C
+-----
+(4) C
+-- conditional proof, -@1 --
+(5) If A then C
+```
+
+The second inference discharges (1). The argument's premises are (2) and (3); it does not assume (1).
+
+A discharge stands at the start of the spec or after whitespace, `(` or `[`. Anywhere else, the `-` is plain text, so `@1-@3` contains two PCS statement references and no discharge. A discharge is not a PCS statement reference: it does not make the assumption a premise of the inference. `-\@1` is plain text.
 
 **Relations.** Relations may be attached to the argument header, where their parent is the argument, and to PCS statements, where it is the statement, not the argument. An inference may be followed by indented incoming undercuts (`<_` or `_`), whose target is the argument of the reconstruction. No other relations may be indented beneath an inference: an inference is never the source or the target of a relation.
 
@@ -476,7 +495,7 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | **Undercuts do not target statements.** Every undercut targets an argument. So an incoming undercut (`<_` or `_`) is indented beneath an argument, an inference or the conclusion of an inference (where it targets the argument of the reconstruction), never beneath any other statement; an outgoing undercut (`_>`) has an argument as its child; and in a relation line, the target of an undercut (`y` in `x _> y`, `x` in `x <_ y`) is an argument reference. | error | — |
 | **Logical relations relate statements.** Both sides of `><` and `==`, in a relation tree or a relation line, are statements. | error | — |
 | **N-ary members are distinct.** No statement title occurs more than once in an n-ary line. | error | — |
-| **PCS statement references point backwards.** Every PCS statement reference `@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
+| **PCS statement references and discharges point backwards.** Every PCS statement reference `@L` and every discharge `-@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
 | **Premises are used.** Every PCS statement that is not the conclusion of an inference is a premise of at least one inference in the same reconstruction (see [§4.4 Arguments and inferences](#44-arguments-and-inferences)). | warning, for each unused statement | The statement is mapped as usual, but it is not a premise of the argument. |
 | **Arguments are defined once.** No argument title has more than one `ArgumentDef`. | warning, for each later definition | The first definition determines the gist; later gists are ignored. |
 | **Arguments are reconstructed once.** No argument title heads more than one reconstruction. | warning, for each later reconstruction | The first reconstruction determines the argument's inferences; later ones contribute none. |
@@ -693,11 +712,12 @@ fact statementHasContent {
 
 #### 3.3.1 Signatures
 
-An inference is a directed hyperedge from a non-empty set of premises to one conclusion. Inferences are entities, so duplicates, inferences shared between arguments, and inferences that no argument references are all allowed.
+An inference links one conclusion to two sets of statements: the premises it uses, of which there is at least one, and the assumptions it discharges, usually none. Inferences are entities, so duplicates, inferences shared between arguments, and inferences that no argument references are all allowed.
 
 ```alloy
 sig Inference extends Entity {
   premises:   some Statement,  -- non-empty set of statements
+  discharges: set Statement,   -- discharged assumptions, possibly none
   conclusion: one Statement    -- exactly one statement
 }
 ```
@@ -712,19 +732,29 @@ fun statementsOf[a: Argument]: set Statement {
   a.inferences.premises + a.inferences.conclusion
 }
 
--- Premises: statements in I(a) that no inference in I(a) concludes.
-fun premisesOf[a: Argument]: set Statement {
-  statementsOf[a] - a.inferences.conclusion
-}
-
 -- Final conclusions: statements in I(a) that no inference in I(a) uses as a premise.
 fun finalConclusionsOf[a: Argument]: set Statement {
   statementsOf[a] - a.inferences.premises
 }
 
--- Intermediate conclusions: everything else.
+-- Intermediate conclusions: all other conclusions of inferences in I(a).
 fun intermediateConclusionsOf[a: Argument]: set Statement {
-  statementsOf[a] - premisesOf[a] - finalConclusionsOf[a]
+  a.inferences.conclusion - finalConclusionsOf[a]
+}
+```
+
+The statements that no inference in *I(a)* concludes are where the argument starts. A statement *s* *depends on* such a statement *x* if *s* is *x*, or if *s* is derived from *x* by a chain of inferences none of which discharges *x*. The argument's *premises* are the statements its main conclusion depends on. If nothing is discharged, these are normally all the statements it starts from; an assumption that is discharged on the way to the main conclusion is not a premise.
+
+```alloy
+-- s -> x is in dependsOn[a] iff, within a, s depends on x.
+fun dependsOn[a: Argument]: Statement -> Statement {
+  { s: statementsOf[a], x: statementsOf[a] - a.inferences.conclusion |
+      x in s.*(~conclusion.((a.inferences - discharges.x) <: premises)) }
+}
+
+-- Premises: the statements that the final conclusion depends on.
+fun premisesOf[a: Argument]: set Statement {
+  finalConclusionsOf[a].(dependsOn[a])
 }
 ```
 
@@ -752,7 +782,7 @@ Two relations extend the roles of statements in an argument to all nodes: each n
 | reconstructed argument *a* | its main conclusion | its premises |
 | sketched argument *a* | nothing | nothing |
 
-A sketched argument has no inferences, so it gives and assumes nothing. Inherited relations (see [§3.5 Dialectical layer](#35-dialectical-layer)) and [§3.6 Anchoring](#36-anchoring) rest on these two relations.
+A sketched argument has no inferences, so it gives and assumes nothing. A discharged assumption that is not a premise is not assumed by the argument: a support or attack of it concerns only that statement, not the argument. Inherited relations (see [§3.5 Dialectical layer](#35-dialectical-layer)) and [§3.6 Anchoring](#36-anchoring) rest on these two relations.
 
 ```alloy
 -- What a node gives: an argument its main conclusion, a statement itself.
@@ -787,6 +817,19 @@ fact oneFinalConclusion {
   all a: Argument | some a.inferences implies one finalConclusionsOf[a]
 }
 ```
+
+An inference can only discharge what its premises rest on.
+
+```alloy
+-- For every assumption that an inference of an argument discharges,
+-- there is a premise of the inference that depends on it.
+fact dischargesAreGrounded {
+  all a: Argument, i: a.inferences |
+    i.discharges in i.premises.(dependsOn[a])
+}
+```
+
+It follows that a conclusion of one of the argument's inferences cannot be discharged, nor can an assumption on which no premise of the inference depends any more.
 
 ### 3.4 Logical layer
 
@@ -1215,6 +1258,7 @@ Each occurrence of a binary symbol, and each n-ary line, yields a new relation e
 - Its *conclusion* is the statement directly after the inference.
 - If the inference spec contains PCS statement references, its *premises* are the referenced statements.
 - Otherwise, its premises are the statements between the previous inference (or the start of the reconstruction) and this inference, together with the conclusion of the previous inference, if any.
+- It *discharges* the statements named by the discharges in the spec. Discharges have no effect on its premises: an inference with discharges but no PCS statement references has the default premises of the previous rule.
 - The inference spec, if present, and the entries of its `Data` are properties of the inference.
 
 **Undercuts beneath inferences.** Each incoming undercut indented beneath an inference, or beneath the conclusion of an inference, denotes an `Undercut` whose source is the element on its line and whose target is the argument the reconstruction denotes. The inference is not recorded: placing the undercut beneath it shows the reader which step it is meant to challenge, but the undercut targets the argument as a whole. Its children are mapped as in a relation tree.
@@ -1234,6 +1278,20 @@ The argument's `inferences` are the inferences of the reconstruction. The main c
 ```
 
 The first inference has the default premises, (1) and (2), and concludes (3). The second inference names its premises, (1), (3) and (4), and concludes (5). Without the references, its premises would be (3) and (4). The argument's premises are (1), (2) and (4), its intermediate conclusion is (3), and its main conclusion is (5).
+
+```argdown
+<Reductio>
+
+(1) A
+(2) If A then B
+-----
+(3) B
+(4) Not B
+-- reductio ad absurdum, -@1 --
+(5) Not A
+```
+
+The second inference has the default premises, (3) and (4), and discharges (1), on which (3) depends. The argument's premises are (2) and (4).
 
 With references, an intermediate conclusion that no later inference uses leaves the argument with more than one final conclusion, which is an error (see [§3.3.3 Constraints](#333-constraints)):
 
@@ -1299,7 +1357,9 @@ Diagnostics are ordered like the model: by the layer whose content they check. A
 | **Inferential layer** | | |
 | `cyclicInferences` | WARNING | a cyclic premise-conclusion structure |
 | `circularInference` | WARNING | a conclusion that is also a premise |
-| `duplicateInference` | INFO | an inference with the same premises and conclusion as another |
+| `duplicateInference` | INFO | an inference with the same premises, discharges and conclusion as another |
+| `dischargedPremise` | WARNING | a premise of an argument that one of its inferences discharges |
+| `multiplePremisesWithDischarge` | INFO | an inference with a discharge and more than one premise |
 | **Logical layer** | | |
 | `duplicateLogicalRelation` | INFO | a relation with the same type and members as another |
 | `equivalentAndContradictory` | WARNING | two statements that are both equivalent and contradictory |
@@ -1332,7 +1392,7 @@ pred duplicateLabel[n: Node] {
 
 -- INFO. A statement occurs in no inference, relation or subdebate.
 pred isolatedStatement[s: Statement] {
-  s not in Inference.(premises + conclusion)
+  s not in Inference.(premises + discharges + conclusion)
   s not in LogicalRelation.members
   s not in DialecticalRelation.(source + target)
   s not in Subdebate.members
@@ -1353,12 +1413,25 @@ pred circularInference[i: Inference] {
   i.conclusion in i.premises
 }
 
--- INFO. Another inference has the same premises and the same conclusion.
+-- INFO. Another inference has the same premises, discharges and conclusion.
 pred duplicateInference[i: Inference] {
   some j: Inference - i {
     j.premises   = i.premises
+    j.discharges = i.discharges
     j.conclusion = i.conclusion
   }
+}
+
+-- WARNING. An inference of the argument discharges one of the argument's
+-- premises: the main conclusion still depends on it in another way.
+pred dischargedPremise[a: Argument] {
+  some premisesOf[a] & a.inferences.discharges
+}
+
+-- INFO. The inference discharges an assumption and has several premises.
+-- Not all of them need to depend on the assumption.
+pred multiplePremisesWithDischarge[i: Inference] {
+  some i.discharges and not one i.premises
 }
 ```
 
@@ -1493,7 +1566,7 @@ Several reconstructions of the same argument are an error in 2.x and a warning h
 | `@include(file)` | replaced anywhere, by the file's text as is | replaced only on a line of its own; the included file's front matter is dropped |
 | `.~.`, `:v:` and other shortcodes | replaced by a symbol (`¬`, `∨`) in the model | plain text in the model; a renderer may replace them |
 | an incoming undercut (`<_`, `_`) beneath an inference or its conclusion | undercuts that inference | undercuts the argument of the reconstruction as a whole |
-| inference text, as in `-- Modus ponens, Modus tollens --` | a comma-separated list of rule names, with inline markup | one plain-text spec; `@` and a label, such as `@1` or `@P1`, refers to the statement with that label, and is an error if there is none before the inference |
+| inference text, as in `-- Modus ponens, Modus tollens --` | a comma-separated list of rule names, with inline markup | one plain-text spec; `@` and a label, such as `@1` or `@P1`, refers to the statement with that label, and `-@1` discharges it; both are an error if there is no such statement before the inference |
 | `--- text ---`, with more than two opening dashes | the additional dashes belong to the text | the dashes are not part of the spec |
 | a continuation line that begins with `== ` | text | an equivalence, or an error |
 | `=== title: x ===` on a single line | front matter | an anonymous statement |
@@ -1548,27 +1621,48 @@ Commands ask the Alloy Analyzer for example models, or for counterexamples to a 
 -- intermediate conclusion.
 run multiStepExample {
   some a: Argument | some intermediateConclusionsOf[a]
-} for 4 but 16 Entity
+} for 4 but 10 Entity
 
 -- A well-formed model with a cyclic argument (a warning, see Diagnostics).
 run cyclicExample {
   some a: Argument | cyclicInferences[a]
-} for 4 but 16 Entity
+} for 4 but 10 Entity
+
+-- An argument discharges an assumption, which is not one of its premises.
+run dischargeExample {
+  some a: Argument | not cyclicInferences[a] and some premisesOf[a]
+    and some a.inferences.discharges - premisesOf[a]
+} for 4 but 10 Entity
+
+-- If nothing is discharged, the premises of an acyclic argument are the
+-- statements that none of its inferences concludes. Expect no
+-- counterexample.
+check premisesWithoutDischarge {
+  all a: Argument |
+    no a.inferences.discharges and not cyclicInferences[a] implies
+      premisesOf[a] = statementsOf[a] - a.inferences.conclusion
+} for 4 but 9 Entity
+
+-- No argument discharges a conclusion of its own inferences. Expect no
+-- counterexample.
+check conclusionsAreNotDischarged {
+  all a: Argument | no a.inferences.discharges & a.inferences.conclusion
+} for 4 but 10 Entity
 
 -- Subdebate nesting is acyclic. Expect no counterexample.
 check nestingIsAcyclic {
   no g, h: Subdebate | nestedIn[g, h] and nestedIn[h, g]
-} for 6 but 24 Entity
+} for 6 but 24 Entity, 0 Inference
 
 -- An argument attacks another argument, and the attack is anchored.
 run anchoredArgumentAttack {
   some r: Attack | r.source + r.target in Argument and anchored[r]
-} for 5 but 20 Entity
+} for 5 but 12 Entity
 
 -- An implicit support between two arguments.
 run implicitArgumentSupport {
   some implicitSupports & Argument -> Argument
-} for 5 but 20 Entity
+} for 5 but 10 Entity
 
 -- An argument inherits an attack from its main conclusion, and another
 -- argument inherits a support of one of its premises.
@@ -1583,7 +1677,7 @@ check inheritedFromAssertions {
   no (inheritedSupports + inheritedAttacks) & iden
   all a: Argument, n: Node | no a.inferences and a -> n in inheritedSupports
     implies some r: Support | r.source = a and r.target in n + n.assumes.equivalence
-} for 5 but 12 Entity
+} for 5 but 10 Entity
 
 -- A promised relation is anchored if all relations between statements are.
 -- Expect no counterexample.
