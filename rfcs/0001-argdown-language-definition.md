@@ -336,8 +336,6 @@ A reconstruction is a premise-conclusion structure (PCS), optionally preceded by
 Reconstruction     ::= (ArgHeader BLANK?)? (PcsStatement+ Inference)+ PcsStatement
 ArgHeader          ::= ArgumentElement (S? Data)? NEWLINE Children?
 PcsStatement       ::= '(' PcsLabel ')' S? StatementElement (S? Data)? NEWLINE Children?
-PcsLabel ')' S (StatementDef | StatementRef | AnonStatement)
-                       (S? Data)? NEWLINE Children?
 PcsLabel           ::= [A-Za-z0-9_]* [0-9]   /* ends with a digit: 1, P1, C_2 */
 
 Inference          ::= InferenceLine InferenceUndercuts?
