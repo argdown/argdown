@@ -263,13 +263,14 @@ Incoming        ::= '<+' | '<-' | '<_' | '+' | '-' | '_'   /* child → parent; 
 Outgoing        ::= '+>' | '->' | '_>'                     /* parent → child; '_>': legacy, see §2.2.5 */
 Symmetric       ::= '><' | '=='                            /* contradiction, equivalence */
 
-Element         ::= StatementElement | ArgumentElement
+Element         ::= StatementElement | FullPcsStatementRef (S? Tag)* | ArgumentElement
 StatementElement ::= StatementDef | StatementRef (S? Tag)* | AnonStatement
 ArgumentElement ::= ArgumentDef | ArgumentRef (S? Tag)*
 StatementDef    ::= '[' StatementDefTitle ']:' (S? Inline)?
 StatementRef    ::= '[' StatementRefTitle ']'
 ArgumentDef     ::= '<' ArgumentDefTitle '>:' (S? Inline)?
 ArgumentRef     ::= '<' ArgumentRefTitle '>'
+FullPcsStatementRef ::= ArgumentRef '@' PcsLabel   /* PcsLabel: see §2.2.3 */
 AnonStatement   ::= Inline          /* untitled statement */
 
 /* Titles: plain characters, without escapes */
@@ -281,7 +282,32 @@ ArgumentRefTitle  ::= (Char - '>')+                /* ends at the first '>' */
 
 **Titles.** A title has at least one character and no escapes. The title of a definition ends at the first `]:` or `>:`, that of a reference at the first `]` or `>`. When two titles are the same is specified in [§4.2 Nodes](#42-nodes).
 
-**Tags after a reference.** A reference may be followed by tags, as in `[Nuclear] #energy`. With any other text after it, the element is an anonymous statement (see [§2.2.4 Ambiguity resolution](#224-ambiguity-resolution)).
+**Tags after a reference.** A reference may be followed by tags, as in `[Nuclear] #energy` or `<Climate>@1 #energy`. With any other text after it, the element is an anonymous statement (see [§2.2.4 Ambiguity resolution](#224-ambiguity-resolution)).
+
+**Full PCS statement references.** A statement in a reconstruction can be referenced from anywhere in the document, even if it has no title. A *full PCS statement reference* consists of a reference to the argument, an `@` and the statement's PCS label (see [§2.2.3 Reconstructions](#223-reconstructions)), without whitespace in between. `<Climate>@1` refers to the statement (1) in the reconstruction of `<Climate>`:
+
+```argdown
+<Climate>
+
+(1) Nuclear power is low-carbon.
+(2) We need low-carbon power.
+----
+(3) We should build more nuclear power plants.
+
+<Emissions>
+
+(1) Nuclear plants burn no fossil fuels.
+(2) Power plants that burn no fossil fuels are low-carbon.
+----
+(3) Nuclear plants are low-carbon.
+  +> <Climate>@1
+
+<Emissions>@3 == <Climate>@1
+```
+
+The conclusion of `<Emissions>` supports the first premise of `<Climate>`, and the last line says that the two statements are equivalent.
+
+A full PCS statement reference can stand wherever a reference such as `[Nuclear]` can, except as a PCS statement or in a mention.
 
 **Spaces.** The whitespace after a colon, a relation symbol or a PCS label and before data is optional, except where [§2.1 Lexical layer](#21-lexical-layer) requires it to recognize a marker. `[T]:text` is the same as `[T]: text`.
 
@@ -311,9 +337,10 @@ A relation list is a block of relation lines. Each line connects elements that a
 RelationList    ::= RelationLine+
 RelationLine    ::= BinaryLine | NaryLine
 BinaryLine      ::= ElementRef (S BinarySymbol S ElementRef)+ NEWLINE
-NaryLine        ::= StatementRef (S '|' S StatementRef)+ NEWLINE
-                  | StatementRef (S '!' S StatementRef)+ NEWLINE
-ElementRef      ::= StatementRef | ArgumentRef
+NaryLine        ::= NaryMember (S '|' S NaryMember)+ NEWLINE
+                  | NaryMember (S '!' S NaryMember)+ NEWLINE
+NaryMember      ::= StatementRef | FullPcsStatementRef
+ElementRef      ::= StatementRef | FullPcsStatementRef | ArgumentRef
 BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><' | '=='   /* '<_', '_>': legacy, see §2.2.5 */
 ```
 
@@ -322,11 +349,12 @@ BinarySymbol    ::= '<+' | '<-' | '<_' | '+>' | '->' | '_>' | '><' | '=='   /* '
 [T3] == [T4]
 [T5] -> [T6]
 [Thesis] <- [Objection] <- [Reply]
+<Emissions>@3 == <Climate>@1
 [Rain] | [Snow] | [Dry]
 [Rain] ! [Snow] ! [Dry]
 ```
 
-The fourth line is a chain; the last two lines are n-ary lines. As the grammar shows, relation lines contain only references and no data, and they do not mix n-ary symbols with each other or with binary symbols. The bare symbols `+` and `-` are not binary symbols, since between two elements they have no direction.
+The fourth line is a chain; the fifth relates two PCS statements; the last two lines are n-ary lines. As the grammar shows, relation lines contain only references and no data, and they do not mix n-ary symbols with each other or with binary symbols. The bare symbols `+` and `-` are not binary symbols, since between two elements they have no direction.
 
 #### 2.2.3 Reconstructions
 
@@ -382,7 +410,7 @@ this follows from @P1 and @P2 by modus ponens
 (C1) C
 ```
 
-The *inference spec* is plain text describing the inference. It is not inline Markdown: tags, mentions, statement references and emphasis are not recognized in it. The only structure in a spec are PCS statement references and discharges. A *PCS statement reference* is an `@` directly followed by a PCS label, such as `@P1`. It refers to a labelled statement of the same reconstruction, not to a statement title. The label is the longest match of `PcsLabel`, so in `@P1,` and `@P1.` the label is `P1`. An `@` directly preceded by a letter, digit or underscore, as in `ann@example1`, does not start a reference.
+The *inference spec* is plain text describing the inference. It is not inline Markdown: tags, mentions, statement references and emphasis are not recognized in it. The only structure in a spec are PCS statement references and discharges. A *PCS statement reference* is an `@` directly followed by a PCS label, such as `@P1`. It refers to a labelled statement of the same reconstruction, not to a statement title. The label is the longest match of `PcsLabel`, so in `@P1,` and `@P1.` the label is `P1`. An `@` directly preceded by a letter, digit or underscore, as in `ann@example1`, does not start a reference. Outside inference specs, a PCS statement is referenced together with its argument, as in `<Climate>@1` (see [§2.2.1 Relation trees](#221-relation-trees)).
 
 Escapes work in a spec as in inline text (see Escapes in [§2.1 Lexical layer](#21-lexical-layer)). In a spec, they are needed for a literal `{` that would otherwise start the data, for a literal `\`, and for a literal `@` before a label: `\@P1` is the text `@P1`.
 
@@ -447,7 +475,7 @@ The grammar is ambiguous in a few places, mostly because almost any element line
 
 1. **Relation lines take precedence.** An element line that matches `RelationLine` as a whole is a relation line, even though it would also match an anonymous statement whose text contains references. So `[A] -> [B]` is never the text of an anonymous statement.
 
-2. **Definitions and references take precedence over anonymous statements.** An element, in a relation tree or a PCS statement, that matches `StatementDef`, `StatementRef`, `ArgumentDef` or `ArgumentRef` is that element: `[T]: text` defines a statement, and `[T]` or `<A>`, alone or followed by tags only, is a reference. An element that begins with a link, such as `[text](url)`, is an anonymous statement. Any other element that begins with `[…]` or `<…>` but matches none of these is an anonymous statement:
+2. **Definitions and references take precedence over anonymous statements.** An element, in a relation tree or a PCS statement, that matches `StatementDef`, `StatementRef`, `FullPcsStatementRef`, `ArgumentDef` or `ArgumentRef` is that element: `[T]: text` defines a statement, and `[T]`, `<A>@1` or `<A>`, alone or followed by tags only, is a reference. An element that begins with a link, such as `[text](url)`, is an anonymous statement. Any other element that begins with `[…]` or `<…>` but matches none of these is an anonymous statement:
 
    ```argdown
    [Nuclear] is overrated.
@@ -493,10 +521,11 @@ The following constraints are part of the syntax, on top of the grammar. They co
 | Constraint | Severity | Resolution |
 |---|---|---|
 | **PCS labels are unique.** No two statements in the same reconstruction have the same PCS label. | error | — |
-| **Undercuts do not target statements.** An undercut (`<_` or `_`) is never indented beneath a statement, except beneath the conclusion of an inference, where it targets the inference. Nor is a statement the child of `_>` or, in a relation line, the target of an undercut (`y` in `x _> y`, `x` in `x <_ y`). | error | — |
+| **Undercuts do not target statements.** An undercut (`<_` or `_`) is never indented beneath a statement, except beneath the PCS statement directly after an inference, where it targets the inference. Nor is a statement the child of `_>` or, in a relation line, the target of an undercut (`y` in `x _> y`, `x` in `x <_ y`). | error | — |
 | **Logical relations relate statements.** Both sides of `><` and `==`, in a relation tree or a relation line, are statements. | error | — |
-| **N-ary members are distinct.** No statement title occurs more than once in an n-ary line. | error | — |
+| **N-ary members are distinct.** No statement is denoted by more than one reference in an n-ary line. | error | — |
 | **PCS statement references and discharges point backwards.** Every PCS statement reference `@L` and every discharge `-@L` names the label `L` of a statement in the same reconstruction that comes before the inference. | error | — |
+| **Full PCS statement references resolve.** Every full PCS statement reference `<A>@L` names the label `L` of a statement in the reconstruction of `<A>`, which may stand before or after the reference. If there are several reconstructions of `<A>`, the first one counts. | error | — |
 | **Premises are used.** Every PCS statement that is not the conclusion of an inference is a premise of at least one inference in the same reconstruction (see [§4.4 Arguments and inferences](#44-arguments-and-inferences)). | warning, for each unused statement | The statement is mapped as usual, but it is not a premise of the argument. |
 | **Arguments are defined once.** No argument title has more than one `ArgumentDef`. | warning, for each later definition | The first definition determines the gist; later gists are ignored. |
 | **Arguments are reconstructed once.** No argument title heads more than one reconstruction. | warning, for each later reconstruction | The first reconstruction determines the argument's inferences; later ones contribute none. |
@@ -531,6 +560,18 @@ Each of the following snippets violates one error constraint, in the order of th
 (1) P
 -- follows from @2 --
 (2) Q
+```
+
+```argdown
+[Nuclear]: We should build more nuclear power plants.
+  <+ <Climate>@4
+
+<Climate>
+
+(1) Nuclear power is low-carbon.
+(2) We need low-carbon power.
+----
+(3) We should build more nuclear power plants.
 ```
 
 The following snippet is well-formed but raises a warning for (P2), which the inference does not reference. The argument's only premise is (P1).
@@ -1228,7 +1269,7 @@ This section specifies the *mapping* from concrete syntax to the model: for ever
 
 A document is *well-formed* if it is syntactically well-formed and the model it denotes satisfies all constraints of [§3 Argdown Model](#3-argdown-model). For example, a reconstruction whose PCS statement references produce two final conclusions is syntactically well-formed, but its argument violates `oneFinalConclusion`, so the document is ill-formed.
 
-Some parts of a document do not contribute to the model: comments, the grouping of elements into lists, mentions (`@[T]` or `@<T>` inside inline text; unlike references, they create no nodes), PCS labels, the order of blocks, and whether a relation was written in its incoming or outgoing form.
+Some parts of a document do not contribute to the model: comments, the grouping of elements into lists, mentions (`@[T]` or `@<T>` inside inline text; unlike references, they create no nodes), PCS labels, which only serve to reference statements, the order of blocks, and whether a relation was written in its incoming or outgoing form.
 
 ### 4.1 Debate
 
@@ -1248,7 +1289,9 @@ This denotes two statements labelled *T*, with texts "Claim 1." and "Claim 2.", 
 
 **Statement references.** A `StatementRef` with title *T* denotes the statement of the first definition of *T* in document order, wherever the reference occurs. If *T* is defined nowhere, all references to *T* denote a single statement with label *T* and no text.
 
-**Argument identity.** All occurrences of an argument title denote the same node: every `ArgumentDef` and `ArgumentRef` with title *T* denotes one `Argument` with label *T*. If *T* is defined more than once, the first definition in document order determines the gist, and later definitions raise a warning (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)).
+**Full PCS statement references.** A `FullPcsStatementRef` `<A>@L` denotes the statement that the PCS statement with label *L* denotes in the first reconstruction of `<A>`. It creates no node.
+
+**Argument identity.** All occurrences of an argument title denote the same node: every `ArgumentDef` and `ArgumentRef` with title *T* denotes one `Argument` with label *T*. The `ArgumentRef` in a full PCS statement reference only serves to find the statement and denotes nothing by itself. If *T* is defined more than once, the first definition in document order determines the gist, and later definitions raise a warning (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)).
 
 **Title equality.** Two titles are the same if they consist of the same characters. Upper and lower case and whitespace count.
 
@@ -1289,7 +1332,7 @@ Each occurrence of a binary symbol, and each n-ary line, yields a new relation e
 
 **Argument.** A reconstruction with an argument header denotes the argument named in the header. A reconstruction without one denotes a new `Argument` of its own, with the empty label. If several reconstructions have headers with the same title, the first in document order determines the argument's inferences, and later ones raise a warning (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)). The statements and relations of a later reconstruction are still mapped as usual; only its inferences and their undercuts are not mapped.
 
-**Statements.** Each PCS statement denotes a statement, by the rules in [§4.2 Nodes](#42-nodes). PCS labels are local to the reconstruction and are not part of the model.
+**Statements.** Each PCS statement denotes a statement, by the rules in [§4.2 Nodes](#42-nodes). PCS labels are unique only within a reconstruction and are not part of the model.
 
 **Inferences.** Each inference denotes a new `Inference`:
 
@@ -1585,6 +1628,7 @@ Most of Argdown carries over unchanged: definitions and references, relation tre
 RFC 0001 adds syntax that is a parse error in 2.x, so no 2.x document changes meaning through it:
 
 - relation lists (`[A] -> [B]`, chains), the symbol `==` before a reference (`== [B]`), and the n-ary relations `|` and `!`;
+- full PCS statement references, such as `<A>@1`;
 - reconstructions whose PCS labels contain letters, such as `(P1)`;
 - square and angle brackets as plain text in inline content (`The [box] is plain text.`);
 - relation symbols without a following space at the start of a continuation line that is not indented (`+5% this year`), which are now text;
@@ -1597,7 +1641,7 @@ Several reconstructions of the same argument are an error in 2.x and a warning h
 
 **Undercuts of statements.** 2.x accepts an undercut beneath any statement. Beneath a statement outside a reconstruction, and beneath a premise before the first inference, it undercuts the statement. Beneath a later premise, it undercuts the inference *before* that premise, which is rarely what the author meant. RFC 0001 makes both an error: an undercut targets an inference (see [§2.2.5 Syntactic constraints](#225-syntactic-constraints)). Beneath an inference or its conclusion, both versions read an undercut as targeting that inference.
 
-**Duplicate PCS labels.** 2.x ignores the numbers of PCS statements, so two statements in a reconstruction may both be `(1)`. In RFC 0001, labels can be referenced, as in `@1`, and have to be unique.
+**Duplicate PCS labels.** 2.x ignores the numbers of PCS statements, so two statements in a reconstruction may both be `(1)`. In RFC 0001, labels can be referenced, as in `@1` or `<A>@1`, and have to be unique.
 
 **Empty elements.** 2.x accepts a PCS statement, a relation or a list item without content, such as `(1)` or `-` on a line of its own. RFC 0001 requires an element.
 
