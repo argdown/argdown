@@ -14,7 +14,7 @@
 
 The Argdown model (RFC 0001) gives logical relations an intended reading, but no semantics: nothing in it says which truth values, if any, statements can have, nor which combinations of them a model allows. Classical semantics supplies one. Every statement is read as a propositional atom that is either true or false, and every logical relation and every inference as a constraint on these truth values. On that basis, this document defines when a debate is consistent, which statements entail or exclude each other, and a stronger, classical form of anchoring. It also adds *positions*: the statements a proponent accepts and rejects, and whether they cohere with the debate.
 
-Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. An inference that discharges assumptions is read as if each of its premises were conditional on the discharged assumptions it depends on. Classical semantics thus assumes that every inference in the model is valid.
+Inferences are read **deductively**: an inference says that its conclusion is true whenever all its premises are. An inference that discharges assumptions is read as if each of its premises were conditional on the discharged assumptions it depends on. Classical semantics thus assumes that every inference in the model is valid, even if it is undercut.
 
 Positions are entities and are stored with the model. Everything else defined here is, like anchoring, derived and never stored. The Alloy blocks of this document extend the Alloy module of RFC 0001 and use its names; [Appendix A: Checking the specification](#appendix-a-checking-the-specification) explains how to run them together and holds the commands that test them.
 
@@ -106,6 +106,8 @@ Two sets of constraints are used:
 
 - The **logical theory** *T_L* consists of all logical relations of the model.
 - The **debate theory** *T_D* consists of all logical relations and all inferences.
+
+Undercuts add no constraint to either theory, and *T_D* contains undercut inferences like all others.
 
 In *T_D*, each inference is read relative to every argument that contains it. An inference that belongs to no argument is read as (∧ premises) → conclusion; documents do not give rise to such inferences (RFC 0001, §4.4).
 
@@ -203,7 +205,7 @@ fun classicallyAnchoredAttacks[t: Theory]: Node -> Node {
 
 Classical anchoring is normally taken relative to the debate theory, which assumes that all inferences are valid. Relative to the logical theory, it does not depend on that assumption. Relative to *T_D*, two consequences follow:
 
-- **Classical anchoring extends anchoring.** Every relation that is anchored is also classically anchored, because the equivalence and conflict of RFC 0001 (§3.4.2) are classically sound: equivalent statements imply each other, and conflicting statements are contrary.
+- **Classical anchoring extends anchoring in logical facts.** Every relation that is anchored in a logical fact is also classically anchored, because the equivalence and conflict of RFC 0001 (§3.4.2) are classically sound: equivalent statements imply each other, and conflicting statements are contrary. Attacks anchored only in undercuts need not be: classical anchoring does not take undercuts into account, so such an attack may be confirmed in RFC 0001, but unanchored here.
 - **Anchoring is relative to the whole debate.** A relation can be anchored through the inferences of any argument. In particular, an argument's own inferences anchor supports between its steps: if one of its inferences has the single premise *A* and the conclusion *B*, a support from *A* to *B* is classically anchored, and implicit unless asserted.
 
 Classical anchoring is informative only if the theory is consistent. An inconsistent theory entails every formula, so every support and every attack would be anchored. Relative to an inconsistent theory, classical anchoring is therefore not used, and the diagnostic `inconsistentLogicalTheory` or `inconsistentDebateTheory` is reported instead.
@@ -284,6 +286,7 @@ These diagnostics follow the conventions of RFC 0001 (§5).
 | `inconsistentLogicalTheory` | WARNING | the logical theory is inconsistent |
 | `inconsistentDebateTheory` | WARNING | the debate theory is inconsistent |
 | `inconsistentPremises` | WARNING | an argument whose premises are jointly inconsistent with the logical theory |
+| `undercutInference` | WARNING | an inference that is undercut |
 | `incoherentPosition` | WARNING | a position that is incoherent relative to the debate theory |
 
 ```alloy
@@ -305,11 +308,18 @@ pred inconsistentPremises[a: Argument] {
     satisfies[v, LogicalTheory] and premisesOf[a] in v.trueStatements
 }
 
+-- WARNING. The inference is undercut.
+pred undercutInference[i: Inference] {
+  some u: Undercut | u.inference = i
+}
+
 -- WARNING. The position is incoherent relative to the debate theory.
 pred incoherentPosition[q: Position] {
   not coherent[DebateTheory, q]
 }
 ```
+
+An undercut inference is still read as valid, although the undercut challenges just that: the classical reading does not fit the inference.
 
 If *T_L* is inconsistent, so is *T_D*, every reconstructed argument has inconsistent premises and every position is incoherent; a tool MAY then report only `inconsistentLogicalTheory`. Likewise, if *T_D* is inconsistent, a tool MAY report only `inconsistentDebateTheory` instead of `incoherentPosition`.
 
@@ -317,7 +327,7 @@ Several diagnostics of RFC 0001 (§5) detect special cases of these checks witho
 
 ## 8 Limitations
 
-- **Defeasible inferences** are not covered. Every inference is read as valid.
+- **Defeasible inferences** are not covered. Every inference is read as valid, and undercuts have no effect on the theories or on classical anchoring.
 - **Reasoning under inconsistency** is not covered. Once a theory is inconsistent, it entails everything; maximal consistent subsets or a paraconsistent semantics could be added later.
 - **Linked anchoring**, where a statement anchors a relation only together with other statements, is not covered.
 
@@ -420,7 +430,7 @@ run reductio {
 } for 2 but 5 Statement, 10 Entity
 ```
 
-Classical anchoring extends anchoring. Both compare what nodes give and assume, and differ only in the facts they use. So it suffices that every fact of RFC 0001 is also a classical fact under *T_D*. Again, a counterexample would be a single valuation.
+Classical anchoring extends anchoring in logical facts. Both compare what nodes give and assume, and differ only in the facts they use. So it suffices that every logical fact of RFC 0001 is also a classical fact under *T_D*. Again, a counterexample would be a single valuation.
 
 ```alloy
 -- Equivalent statements imply each other, and conflicting statements are
@@ -442,6 +452,15 @@ run classicalOnlySupport {
   allValuations
   consistent[DebateTheory]
   some (classicallyAnchoredSupports[DebateTheory] - anchoredSupports)
+} for 2 but 2 Statement, 4 Valuation, 6 Entity
+
+-- A consistent debate with an attack that is anchored in an undercut,
+-- but not classically anchored.
+run undercutOnlyAttack {
+  allValuations
+  consistent[DebateTheory]
+  some n: Node, a: Argument | some attackAnchoredInUndercut[n, a]
+    and n -> a in anchoredAttacks - classicallyAnchoredAttacks[DebateTheory]
 } for 2 but 2 Statement, 4 Valuation, 6 Entity
 
 -- A position that is coherent with the logical theory, but becomes
