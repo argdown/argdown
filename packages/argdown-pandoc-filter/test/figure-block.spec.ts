@@ -11,7 +11,24 @@ describe("Map image block", function () {
     expect(supportsNativeFigures("3.6.4")).to.be.true;
     expect(supportsNativeFigures("4.0")).to.be.true;
     expect(supportsNativeFigures("2.9.2.1")).to.be.false;
-    expect(supportsNativeFigures(undefined)).to.be.false;
+  });
+
+  it("falls back to PANDOC_VERSION from the environment", function () {
+    const previous = process.env.PANDOC_VERSION;
+    try {
+      process.env.PANDOC_VERSION = "3.6.4";
+      expect(supportsNativeFigures()).to.be.true;
+      process.env.PANDOC_VERSION = "2.9.2.1";
+      expect(supportsNativeFigures()).to.be.false;
+      delete process.env.PANDOC_VERSION;
+      expect(supportsNativeFigures()).to.be.false;
+    } finally {
+      if (previous === undefined) {
+        delete process.env.PANDOC_VERSION;
+      } else {
+        process.env.PANDOC_VERSION = previous;
+      }
+    }
   });
 
   it("emits a native figure for a captioned map on pandoc 3", function () {
