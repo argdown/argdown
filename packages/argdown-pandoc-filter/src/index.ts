@@ -2,19 +2,13 @@
 "use strict";
 
 import path from "path";
-import {
-  stdio,
-  Para,
-  RawBlock,
-  Image,
-  Str,
-  PandocMetaMap
-} from "pandoc-filter";
+import { stdio, RawBlock, PandocMetaMap } from "pandoc-filter";
 import { argdown, IArgdownRequest } from "@argdown/node";
 import { IArgdownResponse } from "@argdown/core";
 import defaultsDeep from "lodash.defaultsdeep";
 import { mergeDefaults } from "@argdown/core";
 import { tryToInstallImageExport } from "./tryToInstallImageExport.js";
+import { buildMapBlock } from "./pandocImage.js";
 
 let imageCounter = 1;
 let webComponentCount = 0;
@@ -235,15 +229,4 @@ const getPandocImage = (
   settings: IArgdownFilterSettings,
   imagePath: string,
   id: string
-) => {
-  const caption = settings.caption || "";
-  const attr: [string, string][] = [];
-  if (settings.width) {
-    attr.push(["width", settings.width.toString()]);
-  }
-  if (settings.height) {
-    attr.push(["height", settings.height.toString()]);
-  }
-  const fig = `fig:${settings.caption}`;
-  return Para([Image([id, [], attr], [Str(caption)], [imagePath, fig])]);
-};
+) => buildMapBlock(settings, imagePath, id);
