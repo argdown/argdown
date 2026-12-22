@@ -1,6 +1,6 @@
 {
   "name": "@argdown/codemirror-mode",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A simple Argdown syntax highlighting mode",
   "main": "index.js",
   "repository": {
@@ -22,7 +22,7 @@
   },
   "homepage": "https://github.com/argdown/argdown",
   "devDependencies": {
-    "codemirror": "^5.25.0"
+    "codemirror": "^5.65.21"
   },
   "engines": {
     "node": ">= 22.11.0"

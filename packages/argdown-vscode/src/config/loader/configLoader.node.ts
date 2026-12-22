@@ -44,7 +44,7 @@ export const nodeConfigLoader: IArgdownConfigLoader = async (
         typeof jsModuleExports === "object" &&
         "config" in jsModuleExports
       ) {
-        return (jsModuleExports as { config: unknown }).config;
+        return jsModuleExports.config;
       } else {
         // let's try the default export
         return jsModuleExports;

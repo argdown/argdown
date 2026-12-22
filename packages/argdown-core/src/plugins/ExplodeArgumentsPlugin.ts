@@ -66,7 +66,7 @@ export class ExplodeArgumentsPlugin implements IArgdownPlugin {
         }),
         title,
         relations: []
-      } as IArgument;
+      };
     });
     const last = newArguments[newArguments.length - 1];
     last.relations = [

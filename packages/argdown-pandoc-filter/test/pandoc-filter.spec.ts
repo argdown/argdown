@@ -88,6 +88,17 @@ describe("Argdown Pandoc Filter", function () {
       console.warn("rsvg-convert not found - PDF tests will be skipped");
     }
   });
+  it("fails with an error message when an argdown-map block has parser errors", async () => {
+    let error: any;
+    try {
+      await execPandocOnFile("example-parser-error.md", "html");
+    } catch (e) {
+      error = e;
+    }
+    expect(error).to.not.equal(undefined);
+    expect(error.code).to.not.equal(0);
+    expect(String(error.stderr)).to.contain("Argdown syntax errors");
+  });
   it("generates html with web-component", async () => {
     const output = await execPandocOnFile(`example-web-component.md`, "html");
 

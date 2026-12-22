@@ -345,10 +345,10 @@ const createEdgesFromRelation = (
           relationType: rel.relationType
         };
         if (rel.from!.type === ArgdownTypes.EQUIVALENCE_CLASS) {
-          edge.fromEquivalenceClass = <IEquivalenceClass>rel.from;
+          edge.fromEquivalenceClass = rel.from;
         }
         if (rel.to!.type === ArgdownTypes.EQUIVALENCE_CLASS) {
-          edge.toEquivalenceClass = <IEquivalenceClass>rel.to;
+          edge.toEquivalenceClass = rel.to;
         }
         // If the relation is ec2ec, but the edge is s2a or a2s, we have to change the relation type to SUPPORT or ATTACK.
         // let s2sEdge =
