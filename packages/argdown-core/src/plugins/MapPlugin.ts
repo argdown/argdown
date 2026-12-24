@@ -137,15 +137,13 @@ export class MapPlugin implements IArgdownPlugin {
       []
     );
     // b) Create edges from equivalences
-    edges.push(
-      ...createSupportEdgesFromEquivalences(
-        response,
-        edges.length,
-        statementNodes,
-        statementNodesMap,
-        argumentNodes,
-        argumentNodesMap
-      )
+    addSupportEdgesFromEquivalences(
+      response,
+      edges,
+      statementNodes,
+      statementNodesMap,
+      argumentNodes,
+      argumentNodesMap
     );
     const map: IMap = {
       nodes: statementNodes.concat(argumentNodes),
@@ -415,15 +413,14 @@ const createEdgesFromRelation = (
  *
  * Check for redundant edges from explicitely defined relations in all cases
  **/
-const createSupportEdgesFromEquivalences = (
+const addSupportEdgesFromEquivalences = (
   response: IArgdownResponse,
-  initialEdgeCount: number,
+  edges: IMapEdge[],
   statementNodes: IMapNode[],
   statementNodesMap: Map<string, IMapNode>,
   argumentNodes: IMapNode[],
   argumentNodesMap: Map<string, IMapNode>
-): IMapEdge[] => {
-  const edges: IMapEdge[] = [];
+) => {
   for (const argumentNode of argumentNodes) {
     const argument = response.arguments![argumentNode.title!];
     if (argument.pcs.length == 0) {
@@ -444,8 +441,10 @@ const createSupportEdgesFromEquivalences = (
         to: statementNode,
         fromEquivalenceClass: ec,
         toEquivalenceClass: ec,
-        id: "e" + Number(initialEdgeCount + edges.length + 1)
+        id: "e" + Number(edges.length + 1)
       });
+    }
+    if (statementNode) {
       continue;
     }
     // 2)
@@ -465,7 +464,7 @@ const createSupportEdgesFromEquivalences = (
             to: argumentNode2,
             fromEquivalenceClass: ec,
             toEquivalenceClass: ec,
-            id: "n" + Number(initialEdgeCount + edges.length + 1)
+            id: "n" + Number(edges.length + 1)
           });
         }
       }
@@ -490,13 +489,12 @@ const createSupportEdgesFromEquivalences = (
             to: argumentNode,
             fromEquivalenceClass: ec,
             toEquivalenceClass: ec,
-            id: "e" + Number(initialEdgeCount + edges.length + 1)
+            id: "e" + Number(edges.length + 1)
           });
         }
       }
     }
   }
-  return edges;
 };
 const edgeExists = (
   edges: IMapEdge[],

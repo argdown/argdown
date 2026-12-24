@@ -320,6 +320,81 @@ selection:
     });
     expect(result.map!.edges.length).to.equal(1);
   });
+  const getEdges = (input: string) =>
+    app
+      .run({
+        process: ["parse-input", "build-model", "build-map"],
+        input,
+        logLevel: "error"
+      })
+      .map!.edges.map((e) => `${e.from.title} ${e.relationType} ${e.to.title}`);
+  for (const mode of ["strict", "loose", undefined]) {
+    it(`does not repeat a support edge defined between arguments (mode: ${mode ?? "default"})`, function () {
+      const settings = mode ? `===\nmodel:\n  mode: ${mode}\n===\n` : "";
+      const source = `${settings}
+<Argument A>
+  + <Argument B>
+
+
+<Argument A>
+
+(1) [Proposition P]
+----
+(2) conclusion
+
+<Argument B>
+
+(1) premise
+----
+(2) [Proposition P]
+`;
+      expect(getEdges(source)).to.deep.equal([
+        "Proposition P support Argument A",
+        "Argument A support Untitled 1",
+        "Argument B support Proposition P",
+        "Untitled 2 support Argument B"
+      ]);
+    });
+  }
+  const sharedStatement = `
+<A>
+
+(1) [P]
+----
+(2) [C]
+
+<B>
+
+(1) [C]
+----
+(2) [D]
+`;
+  it("does not repeat a support edge defined from statement to argument", function () {
+    expect(getEdges(`[C]\n  +> <B>\n${sharedStatement}`)).to.deep.equal([
+      "C support B",
+      "B support D",
+      "A support C",
+      "P support A"
+    ]);
+  });
+  it("does not repeat a support edge defined from argument to statement", function () {
+    const settings = "===\nmodel:\n  transformArgumentRelations: false\n===\n";
+    expect(
+      getEdges(`${settings}\n<A>\n  +> [C]\n${sharedStatement}`)
+    ).to.deep.equal([
+      "A support C",
+      "B support D",
+      "C support B",
+      "P support A"
+    ]);
+  });
+  it("does not repeat a support edge if the shared statement is not in the map", function () {
+    const settings =
+      "===\nselection:\n  statementSelectionMode: not-used-in-argument\n===\n";
+    expect(
+      getEdges(`${settings}\n<A>\n  +> <B>\n${sharedStatement}`)
+    ).to.deep.equal(["A support B"]);
+  });
   it("does not add redundant edges from ec2ec contrary and ec2a attack relations", function () {
     let source = `
   ===
