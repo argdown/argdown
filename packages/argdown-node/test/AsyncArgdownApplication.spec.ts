@@ -66,4 +66,68 @@ describe("AsyncArgdownApplication", function () {
     );
     expect(config.input).to.equal("Hallo World!");
   });
+
+  describe("ignored files", () => {
+    // Relative to the package folder, from which the tests are run
+    const folder = "test/_folder";
+    const load = async (inputPath: string, ignore?: string[]) => {
+      const loaded: string[] = [];
+      const collectApp = new AsyncArgdownApplication();
+      collectApp.addPlugin(
+        {
+          name: "CollectPlugin",
+          run: (request: IArgdownRequest) => {
+            loaded.push(path.relative(__dirname, request.inputPath!));
+          }
+        },
+        "collect"
+      );
+      await collectApp.load({ inputPath, ignore, process: ["collect"] });
+      return loaded.map((file) => file.split(path.sep).join("/")).sort();
+    };
+    const expectNoFiles = async (inputPath: string, ignore?: string[]) => {
+      let error: any;
+      try {
+        await load(inputPath, ignore);
+      } catch (e) {
+        error = e;
+      }
+      expect(error?.code).to.equal("no-files-found");
+    };
+
+    it("loads a file from a folder starting with an underscore", async () => {
+      expect(await load(`${folder}/a.argdown`)).to.deep.equal([
+        "_folder/a.argdown"
+      ]);
+    });
+    it("skips partials and nested underscore folders in such a folder", async () => {
+      expect(await load(`${folder}/**/*.argdown`)).to.deep.equal([
+        "_folder/a.argdown",
+        "_folder/sub/b.argdown"
+      ]);
+    });
+    it("skips partials in braces", async () => {
+      expect(
+        await load(`${folder}/{sub/b,sub/_partial}.argdown`)
+      ).to.deep.equal(["_folder/sub/b.argdown"]);
+    });
+    it("skips partials outside of the current directory", async () => {
+      const cwd = process.cwd();
+      process.chdir(path.join(__dirname, "_folder", "sub"));
+      try {
+        expect(await load("../*.argdown")).to.deep.equal(["_folder/a.argdown"]);
+      } finally {
+        process.chdir(cwd);
+      }
+    });
+    it("does not load a partial", async () => {
+      await expectNoFiles(`${folder}/_partial.argdown`);
+    });
+    it("skips underscore folders matched by a wildcard", async () => {
+      await expectNoFiles("test/**/*.argdown");
+    });
+    it("keeps custom ignore patterns relative to the current directory", async () => {
+      await expectNoFiles(`${folder}/*.argdown`, [`${folder}/*`]);
+    });
+  });
 });
