@@ -17,7 +17,7 @@ import * as chokidar from "chokidar";
 import * as glob from "glob";
 import { promisify } from "util";
 import importFresh from "import-fresh";
-import { readFile } from "fs";
+import { readFile, statSync } from "fs";
 
 const readFileAsync = promisify(readFile);
 const globAsync = glob.glob;
@@ -179,10 +179,6 @@ export class AsyncArgdownApplication extends ArgdownApplication {
       req = defaultsDeep({}, processObj, req);
     }
     const inputGlob = req.inputPath || "./*.argdown";
-    const ignoreFiles = req.ignore || [
-      "**/_*", // Exclude files starting with '_'.
-      "**/_*/**" // Exclude entire directories starting with '_'.
-    ];
 
     if (
       req.logger &&
@@ -216,6 +212,15 @@ export class AsyncArgdownApplication extends ArgdownApplication {
     }
 
     const absoluteInputGlob = path.resolve(req.rootPath, inputGlob);
+    // The default patterns only apply below the folder the user asked for, not
+    // to that folder itself.
+    const baseFolder = glob
+      .escape(getBaseFolder(req.rootPath, inputGlob).split(path.sep).join("/"))
+      .replace(/\/$/, "");
+    const ignoreFiles = req.ignore || [
+      `${baseFolder}/**/_*`, // Exclude files starting with '_'.
+      `${baseFolder}/**/_*/**` // Exclude entire directories starting with '_'.
+    ];
     const loadOptions: chokidar.ChokidarOptions = {};
     if (ignoreFiles) {
       // error in WatchOptions type declaration: option is called "ignore", not "ignored":
@@ -225,17 +230,29 @@ export class AsyncArgdownApplication extends ArgdownApplication {
       const watcher = chokidar.watch(absoluteInputGlob, loadOptions);
       const watcherRequest = cloneDeep(req);
       watcherRequest.watch = false;
+      watcherRequest.ignore = ignoreFiles;
+      const loadFile = async (file: string) => {
+        watcherRequest.inputPath = file;
+        try {
+          await this.load(watcherRequest);
+        } catch (e) {
+          if (!(
+            e instanceof ArgdownPluginError && e.code === "no-files-found"
+          )) {
+            throw e;
+          }
+          this.logger.log("verbose", `File ${file} is ignored.`);
+        }
+      };
 
       watcher
         .on("add", (path) => {
           this.logger.log("verbose", `File ${path} has been added.`);
-          watcherRequest.inputPath = path;
-          void this.load(watcherRequest);
+          void loadFile(path);
         })
         .on("change", (path) => {
           this.logger.log("verbose", `File ${path} has been changed.`);
-          watcherRequest.inputPath = path;
-          void this.load(watcherRequest);
+          void loadFile(path);
         })
         .on("unlink", (path) => {
           this.logger.log("verbose", `File ${path} has been removed.`);
@@ -311,6 +328,19 @@ export class AsyncArgdownApplication extends ArgdownApplication {
     return config;
   };
 }
+/**
+ * Returns the absolute path of the input folder, or of the folder in front of
+ * the first glob character.
+ */
+const getBaseFolder = (rootPath: string, inputGlob: string) => {
+  const inputPath = path.resolve(rootPath, inputGlob);
+  if (statSync(inputPath, { throwIfNoEntry: false })?.isDirectory()) {
+    return inputPath;
+  }
+  const [fixedPart] = path.normalize(inputGlob).split(/[*?[{]|[!+@]\(/);
+  const folder = fixedPart.slice(0, fixedPart.lastIndexOf(path.sep) + 1);
+  return path.resolve(rootPath, folder);
+};
 /**
  * Taken from eslint: https://github.com/eslint/eslint/blob/master/lib/config/config-file.js
  * Loads a JavaScript configuration from a file.
