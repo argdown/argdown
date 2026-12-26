@@ -4,7 +4,8 @@ import {
   ParserPlugin,
   ModelPlugin,
   DataPlugin,
-  FrontMatterSettingsModes
+  FrontMatterSettingsModes,
+  ArgdownPluginError
 } from "../src/index";
 import { it, describe } from "mocha";
 
@@ -91,5 +92,69 @@ test
     };
     app.run(request);
     expect((<any>request).dot.graphVizSettings.rankDir).to.equal("YES!");
+  });
+  it("reports invalid data and processes the rest of the document", () => {
+    const input = `<Argument with invalid yaml>
+
+  (1) If it rains the grass grows.
+  {
+    declarations:
+      "p": "It rains"
+      "p": "The grass grows"
+  }
+  (2) Rains.
+  -----
+  (3) Wet.
+
+[Claim]: claim {color: red, color: blue}
+
+[Other]: claim {color: green}
+`;
+    const result = app.run({ process: ["parse-input", "build-model"], input });
+    expect(
+      result.parserErrors!.map((e) => [
+        e.token.startLine,
+        e.token.startColumn,
+        input.substring(e.token.startOffset, e.token.startOffset + 5),
+        e.message
+      ])
+    ).to.deep.equal([
+      [7, 7, '"p": ', "Invalid YAML: duplicated mapping key"],
+      [13, 29, "color", "Invalid YAML: duplicated mapping key"]
+    ]);
+    expect(result.arguments!["Argument with invalid yaml"].pcs.length).to.equal(
+      3
+    );
+    expect(result.statements!["Claim"].data).to.be.undefined;
+    expect(result.statements!["Other"].data.color).to.equal("green");
+  });
+  it("reports invalid front matter and processes the rest of the document", () => {
+    const input = `
+===
+title: One
+title: Two
+===
+
+[A]: text
+`;
+    const result = app.run({ process: ["parse-input", "build-model"], input });
+    expect(result.parserErrors!.length).to.equal(1);
+    const { message, token } = result.parserErrors![0];
+    expect(message).to.equal("Invalid YAML: duplicated mapping key");
+    expect(token.startLine).to.equal(4);
+    expect(token.startColumn).to.equal(1);
+    expect(result.frontMatter).to.be.undefined;
+    expect(result.statements!["A"]).to.exist;
+  });
+  it("throws an ArgdownPluginError for invalid data if throwExceptions is true", () => {
+    const request = {
+      process: ["parse-input", "build-model"],
+      input: "[A]: text {color: red, color: blue}",
+      throwExceptions: true
+    };
+    expect(() => app.run(request)).to.throw(
+      ArgdownPluginError,
+      "Invalid YAML at 1:24: duplicated mapping key"
+    );
   });
 });

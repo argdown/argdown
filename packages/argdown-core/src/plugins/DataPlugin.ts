@@ -1,7 +1,9 @@
 import * as yaml from "js-yaml";
+import { createTokenInstance, IToken } from "chevrotain";
+import { ArgdownPluginError } from "../ArgdownPluginError.js";
 import { IArgdownPlugin, IRequestHandler } from "../IArgdownPlugin.js";
 import { ITokenNodeHandler } from "../ArgdownTreeWalker.js";
-import { IArgdownRequest } from "../index.js";
+import { IArgdownRequest, IArgdownResponse } from "../index.js";
 export enum FrontMatterSettingsModes {
   IGNORE = "ignore",
   DEFAULT = "default",
@@ -57,6 +59,29 @@ const frontMatterEndPattern = /={3,}\s*$/;
 const blockFormatStartPattern = /^{[ \t]*(\n\r|\n)/;
 const blockFormatEndPattern = /}\s*$/;
 /**
+ * Creates a token for the character at the given position of the token image, so that errors can point to it.
+ */
+const createErrorToken = (token: IToken, position: number) => {
+  const index = Math.min(position, token.image.length - 1);
+  const linesBefore = token.image.slice(0, index).split("\n");
+  const line = token.startLine! + linesBefore.length - 1;
+  const column =
+    linesBefore.length === 1
+      ? token.startColumn! + index
+      : linesBefore[linesBefore.length - 1].length + 1;
+  const offset = token.startOffset + index;
+  return createTokenInstance(
+    token.tokenType,
+    token.image.charAt(index),
+    offset,
+    offset,
+    line,
+    line,
+    column,
+    column
+  );
+};
+/**
  * The DataPlugin parses Argdown YAML front matter and YAML data of statements, arguments, headings or inferences.
  * In the ParserPlugin the Argdown lexer treats these sections as single tokens so that their contents are ignored by the Argdown parser. Instead the YAML parsing is done
  * afterwards in this plugin by traversing the produced AST and using the `js-yaml` parser for parsing the content of the FrontMatter and Data tokens.
@@ -67,6 +92,9 @@ const blockFormatEndPattern = /}\s*$/;
  * The front matter data is added to the topmost AST `argdown` node and to the [[IDataResponse.frontMatter]] response property.
  * By default (or if `response.data.mergeFrontMatterIntoRequest` is true) the front matter is also merged into the request object so that it can be used to configure subsequent plugins.
  *
+ * If the YAML of a section is invalid, the section is skipped and an error is added to the [[IArgdownResponse.parserErrors]] response property.
+ * If `request.throwExceptions` is true, an [[ArgdownPluginError]] is thrown as well.
+ *
  * Depends on data of: [[ParserPlugin]]
  */
 export class DataPlugin implements IArgdownPlugin {
@@ -76,29 +104,42 @@ export class DataPlugin implements IArgdownPlugin {
   constructor(config?: IDataSettings) {
     this.defaults = defaultsDeep({}, config, defaultSettings);
     this.tokenListeners = {
-      Data: (request, _response, token, parentNode) => {
-        const options: yaml.LoadOptions = {};
+      Data: (request, response, token, parentNode) => {
         let dataStr = token.image;
+        let dataOffset = 0;
         const settings = this.getSettings(request);
         if (settings.switchToBlockFormatIfMultiline) {
           const match = blockFormatStartPattern.exec(dataStr);
           if (match) {
+            dataOffset = match[0].length;
             dataStr = dataStr
               .substr(match[0].length)
               .replace(blockFormatEndPattern, "");
           }
         }
-        const data = yaml.load(dataStr, options);
+        const data = this.loadYaml(
+          request,
+          response,
+          token,
+          dataStr,
+          dataOffset
+        );
         if (parentNode) {
           parentNode.data = data;
         }
       },
       FrontMatter: (request, response, token, parentNode) => {
-        const options: yaml.LoadOptions = {};
+        const dataOffset = frontMatterStartPattern.exec(token.image)![0].length;
         const dataStr = token.image
           .replace(frontMatterStartPattern, "")
           .replace(frontMatterEndPattern, "");
-        const data: any = yaml.load(dataStr, options);
+        const data: any = this.loadYaml(
+          request,
+          response,
+          token,
+          dataStr,
+          dataOffset
+        );
         if (parentNode) {
           parentNode.data = data;
         }
@@ -120,6 +161,46 @@ export class DataPlugin implements IArgdownPlugin {
         }
       }
     };
+  }
+  /**
+   * Parses the YAML content of a token. Returns undefined if the YAML is invalid.
+   *
+   * @param dataOffset the position of dataStr in the token image
+   */
+  private loadYaml(
+    request: IArgdownRequest,
+    response: IArgdownResponse,
+    token: IToken,
+    dataStr: string,
+    dataOffset: number
+  ) {
+    try {
+      return yaml.load(dataStr);
+    } catch (e) {
+      if (!(e instanceof yaml.YAMLException)) {
+        throw e;
+      }
+      const errorToken = createErrorToken(
+        token,
+        dataOffset + (e.mark?.position ?? 0)
+      );
+      response.parserErrors = response.parserErrors || [];
+      response.parserErrors.push({
+        name: "InvalidYamlException",
+        message: `Invalid YAML: ${e.reason}`,
+        token: errorToken,
+        resyncedTokens: [],
+        context: { ruleStack: [], ruleOccurrenceStack: [] }
+      });
+      if (request.throwExceptions) {
+        throw new ArgdownPluginError(
+          this.name,
+          "invalid-yaml",
+          `Invalid YAML at ${errorToken.startLine}:${errorToken.startColumn}: ${e.reason}`
+        );
+      }
+      return undefined;
+    }
   }
   getSettings(request: IArgdownRequest) {
     if (isObject(request.data)) {

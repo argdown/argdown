@@ -44,7 +44,7 @@ declare module "../index.js" {
     /**
      * Errors thrown by the parser.
      *
-     * Provided by the [[ParserPlugin]].
+     * Provided by the [[ParserPlugin]]. The [[DataPlugin]] adds an error for each data section with invalid YAML.
      */
     parserErrors?: IRecognitionException[];
   }
