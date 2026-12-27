@@ -10,21 +10,26 @@ import { findNodeAtPosition } from "./findNodeAtPosition.js";
 import { IAstNode, isTokenNode } from "@argdown/core";
 const createTextEdit = (node: IAstNode, newName: string): TextEdit | null => {
   if (isTokenNode(node) && node.tokenType) {
+    const range = createRange(node);
+    // The tokens of mentions and tags include the space or tab that follows them.
+    if (/[ \t]$/.test(node.image)) {
+      range.end.character--;
+    }
     switch (node.tokenType.name) {
       case "ArgumentReference":
-        return TextEdit.replace(createRange(node), `<${newName}>`);
+        return TextEdit.replace(range, `<${newName}>`);
       case "ArgumentDefinition":
-        return TextEdit.replace(createRange(node), `<${newName}>:`);
+        return TextEdit.replace(range, `<${newName}>:`);
       case "ArgumentMention":
-        return TextEdit.replace(createRange(node), `@<${newName}>`);
+        return TextEdit.replace(range, `@<${newName}>`);
       case "StatementReference":
-        return TextEdit.replace(createRange(node), `[${newName}]`);
+        return TextEdit.replace(range, `[${newName}]`);
       case "StatementDefinition":
-        return TextEdit.replace(createRange(node), `[${newName}]:`);
+        return TextEdit.replace(range, `[${newName}]:`);
       case "StatementMention":
-        return TextEdit.replace(createRange(node), `@[${newName}]`);
+        return TextEdit.replace(range, `@[${newName}]`);
       case "Tag":
-        return TextEdit.replace(createRange(node), `#(${newName})`); // we use the bracketed tag syntax, so we don't have to check the format of newName
+        return TextEdit.replace(range, `#(${newName})`); // we use the bracketed tag syntax, so we don't have to check the format of newName
     }
   }
   return null;
